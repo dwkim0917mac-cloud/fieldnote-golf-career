@@ -3970,15 +3970,23 @@ function drawImpact(x, ctx, look, contact, f, noBand) {
   // Atlas top cuts through the shaft. Continue its actual edge texture along its measured axis to the camera boundary.
   const shaft = {"wedge_toe": [431, 455, 0.4844], "woodturf_toe": [358, 381, 0.4844], "wood_heel": [290, 314, 0.4688], "wood_toe": [358, 381, 0.4688], "putter_heel": [292, 318, 0.2969], "wood_center": [325, 348, 0.4688], "iron_center": [392, 417, 0.4844], "iron_heel": [368, 393, 0.4688], "woodturf_heel": [291, 315, 0.5], "woodturf_center": [326, 349, 0.5], "wedge_center": [408, 433, 0.5], "wedge_heel": [384, 410, 0.4844], "putter_center": [318, 343, 0.2969], "iron_toe": [415, 439, 0.4688], "putter_toe": [342, 366, 0.2812]}[look.imp+'_'+cn], cx=ox+(td[0]*off+hx)*sc, cy=oy+(td[1]*off+hy)*sc;
   if(shaft && cy>0){const [left,right,slope]=shaft, h=cy/sc+2, w=right-left+1; x.save();x.translate(cx,cy);x.scale(sc,sc);x.transform(1,0,-slope,1,0,0);x.drawImage(im,(fr.i%F.cols)*cw+left,Math.floor(fr.i/F.cols)*ch,w,1,left,-h,w,h+1);x.restore();}
-  cell(fr.i,cx,cy);
   const bx0 = ox + fr.ball[0] * sc, by0 = oy + fr.ball[1] * sc, rb = fr.r * sc;
+  // The original teed ball plate contains both objects. Anchor the tee by its buried end,
+  // and use the clean fairway ball plate for every airborne/compressed ball pixel.
+  const teed = look.imp === 'wood';
+  if(teed){const age=Math.max(0,f-hit), lean=.13*(1-Math.exp(-18*age))*Math.exp(-6*age);
+    x.save(); x.translate(bx0,by0+2.03*rb); x.rotate(lean); x.scale(rb,rb);
+    x.fillStyle='#b99163';x.beginPath();x.moveTo(-.07,0);x.lineTo(-.13,-.87);x.quadraticCurveTo(-.27,-.96,-.32,-1.08);x.lineTo(.32,-1.08);x.quadraticCurveTo(.27,-.96,.13,-.87);x.lineTo(.07,0);x.closePath();x.fill();x.restore();}
+  cell(fr.i,cx,cy);
+  const drawBall=(px,py)=>{if(!teed){cell(bi,px,py);return;}
+    const a=F.frames.woodturf_center,i=F.balls.woodturf,r=a.r*1.04;const dst=rb*1.04;
+    x.save();x.beginPath();x.arc(px+fr.ball[0]*sc,py+fr.ball[1]*sc,dst,0,7);x.clip();x.drawImage(im,(i%F.cols)*cw+a.ball[0]-r,Math.floor(i/F.cols)*ch+a.ball[1]-r,r*2,r*2,px+fr.ball[0]*sc-dst,py+fr.ball[1]*sc-dst,2*dst,2*dst);x.restore();};
   if (f <= hit) {
     const sq = 1-.045*clamp((f-hit+.025)/.025,0,1), a = Math.atan2(ln[1], ln[0]);
-    x.save(); x.translate(bx0, by0); x.rotate(a); x.scale(sq, 1 / Math.sqrt(sq)); x.rotate(-a); x.translate(-bx0, -by0); cell(bi, ox, oy); x.restore();
+    x.save(); x.translate(bx0, by0); x.rotate(a); x.scale(sq, 1 / Math.sqrt(sq)); x.rotate(-a); x.translate(-bx0, -by0); drawBall(ox, oy); x.restore();
   } else {
     const u = (f-hit)/(1-hit), d = (u*7.2+u*u*.8)*sc, bx = bx0 + ln[0] * d, by = by0 + ln[1] * d;
-    if (look.imp === 'wood') { x.save(); x.beginPath(); x.rect(bx0 - rb * .6, by0 + rb * .78, rb * 1.2, rb * 3); x.clip(); cell(bi, ox, oy); x.restore(); }   // 티는 제자리에 남는다
-    if (bx < W + rb * 2 && by > -rb * 2) { x.save(); x.beginPath(); x.arc(bx, by, rb * 1.04, 0, 7); x.clip(); cell(bi, ox + ln[0] * d, oy + ln[1] * d); x.restore(); }
+    if (bx < W + rb * 2 && by > -rb * 2) { x.save(); x.beginPath(); x.arc(bx, by, rb * 1.04, 0, 7); x.clip(); drawBall(ox + ln[0] * d, oy + ln[1] * d); x.restore(); }
   }
   if ((sand || turf) && f > hit) {   // 잔디 조각·모래: 접촉 뒤 타깃 쪽·위로 튄다(장식. 결과와 무관)
     const u = (f-hit)/(1-hit), n = sand ? 46 : 16, gx = bx0 - td[0] * .12 * sc, gy = by0 + rb * .9;
