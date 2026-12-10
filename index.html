@@ -5,6 +5,8 @@
 <style>
 /* ── 한 벌의 화면 체계: 남색 판 + 파랑 조작 + 노랑 핵심 숫자. 빨강은 위험·경고에만.
    타이틀·허브·겹침 창·경기 화면이 같은 색·글자·모서리를 쓴다(경기 화면 세부는 아래 "중계 블루"). ── */
+.visits p{font-size:.85rem}.visits>div{padding:.6rem 0;border-top:1px solid #456}.visits small{margin-left:.5rem}.visits button{margin:.35rem .3rem 0 0}.visits b{display:inline-block}.visits small:after{content:"";display:block}.excursion{justify-content:space-between}.excursion.lake{background:#113f47}.excursion.park{background:#474426}.excursion button{margin-left:auto}
+body .pbar.excursion .pt{flex-direction:column;box-shadow:none}body .pbar.excursion .pt b,body .pbar.excursion .pt span{padding:2px 6px;background:none;color:white}
 :root{--bb:#2f7df6;--bbd:#1557d6;--bbl:#9cc4ff;--by:#ffd23f;--br:#d7263d;--pn:#0c1830;--pn2:#152646;--pl:#34508a;--ln:#263a63;--pt:#e8eefc;--pm:#a9b8d6;
   --i:#fff;--k:#e8eefc;--l:#34508a;--m:#a9b8d6;--r:#d7263d;--g:#1557d6;--bg:#070d1a;--s:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;--mono:ui-monospace,Menlo,monospace}
 *{box-sizing:border-box}
@@ -588,6 +590,37 @@ const COURSES = { 1: LOOPS, 2: LOOPS2 }, COURSE_LATEST = 2;
 let COURSE = COURSE_LATEST;
 LOOPS2.forEach(l => l.holes.forEach((s, i) => { const h = buildHole(l, i, s); h.course = 2; HOLES[h.id] = h; }));
 LOOPS2.forEach(l => l.holes.forEach((s, i) => buildGreen2(HOLES[l.id + (i + 1)], s.gk)));
+// 방문 코스는 선택할 때만 만든다. 공식 코스의 홀 ID·배정·난수에는 관여하지 않는다.
+const VISITS = {
+  lake: {venue:'리베라CC', city:'화성', names:['Lake','Valley'], style:'lake'},
+  pine: {venue:'리베라CC', city:'화성', names:['Pinehill','Cherryhill'], style:'lake'},
+  old: {venue:'서울·한양CC', city:'고양', names:['OLD 전반','OLD 후반'], style:'park'},
+  new: {venue:'서울·한양CC', city:'고양', names:['NEW 전반','NEW 후반'], style:'park'}
+};
+function visitLoops(key){
+  const v=VISITS[key], lake=v.style==='lake';
+  return v.names.map((name,n)=>{const loop={id:key+'-'+n+'-',name,note:'게임 재구성',holes:[]};
+    for(let i=0;i<9;i++){
+      const r=rng(loop.id+i), par=[4,3,5,4,4,3,4,5,4][(i+n*2)%9];
+      const len=Math.round(({3:142,4:330,5:455})[par]+r()*64), side=(i+n)%2?-1:1;
+      const turn=side*(lake?14+r()*30:8+r()*20), end=turn+(r()-.5)*38, y=len*.54;
+      const s={par,p:[[0,0],[turn,y],[end,len]],fw:(lake?32:38)+r()*6,g:[13+r()*3,12+r()*4],
+        bk:[[turn-side*19,y+12,7],[end+side*17,len-10,6]],ob:'',hd:r()*360,gs:[r()*360,1.4+r()],
+        el:lake?[-.012,1.2,64,(r()-.5)*.025]:[.013,3.3,46,(r()-.5)*.05],dr:[1,1],sh:[0,1],
+        wt:lake?[[turn+side*26,y-40,turn+side*30,y+30,13+r()*5]]:[],
+        md:lake?[[turn-side*52,y,5,30]]:[[turn-13,y-35,3.6,32],[end+19,len-55,3,31]],
+        tr:lake?[]:[[turn+side*27,y+24,4.4],[end-side*25,len-58,4.2]],gp:lake?0:1.1};
+      if(key==='lake' && n===0 && i%3===0)s.wt.push([-55,-6,-46,45,16]);
+      if(key==='lake' && n===1 && par===3)s.wt.push([-25,len*.50,29,len*.54,8]);
+      if(key==='new')s.md.push([turn+10,y+20,4.2,36]);
+      if(key==='pine'){s.tr.push([turn-side*23,y-12,4]);s.wt[0][4]=9;}
+      loop.holes.push(s);const h=buildHole(loop,i,s);h.course=2;h.visit=v.style;HOLES[h.id]=h;buildGreen2(h,GREEN_KINDS[(i+n)%5]);
+    }return loop;});
+}
+function newVisit(key){if(!Object.hasOwn(VISITS,key))throw Error('방문 코스 없음');
+  const st=newCareer('visit:'+key,'방문 선수');if(!COURSES[key])COURSES[key]=visitLoops(key);
+  beginEventWeek(st);COURSE=st.cv=key;weeklyAction(st,'rest');weeklyAction(st,'rest');registerBag(st,DEFAULT_BAG);startRound(st,'full');return st;
+}
 function loopOf(id) { for (const k of Object.keys(COURSES)) { const l = COURSES[k].find(q => q.id === id); if (l) return l; } return null; }
 function courseVersion() { return COURSE; }
 function useCourse(v) { if (!COURSES[v]) throw new Error('알 수 없는 코스 버전 ' + v); COURSE = v; }
@@ -863,7 +896,7 @@ const EVENT_NAMES = ['가람산 오픈', '봄바람 클래식', '아카시아 �
 const LAYOUTS = [[0, 1], [1, 2], [2, 0]];   // 코스의 나인 순번(코스 1: A·B·C, 코스 2: K·G·N)
 function eventInfo(season, idx, course = COURSE) {
   const pr = PROFILES[idx], loops = COURSES[course];
-  const lay = LAYOUTS[(idx + season) % 3].map(k => loops[k].id);
+  const lay = (VISITS[course] ? [0,1] : LAYOUTS[(idx + season) % 3]).map(k => loops[k].id);
   const holes = [...loopOf(lay[0]).holes.map((_, i) => lay[0] + (i + 1)), ...loopOf(lay[1]).holes.map((_, i) => lay[1] + (i + 1))];
   const special = idx === MATCH_EVENT;
   const purse = special ? 0 : idx === 8 ? 120000 : 80000 + season * 2000;
@@ -2445,7 +2478,7 @@ function stepHighlight(st) {
 
 const api = {
   SAVE_VERSION, SAVE_KEY, SEASONS, EVENTS, FIELD, MATCH_EVENT, L, LIE_NAME, GROUND_NAME, SPEED_NAME, PACE_NAME, CLUBS, CLUB_ORDER, DEFAULT_BAG, BAG_SIZE, GROUPS, RISK, CUP, CUP_GEOM, cupClass, puttPath, cupCam, rimDrop,
-  HOLES, COURSES, COURSE_LATEST, loopOf, courseVersion, useCourse, eventDate, foliage, foliageOf, PROFILES, WEEK_ACTIONS, WINTER_ACTIONS,
+  VISITS, newVisit, HOLES, COURSES, COURSE_LATEST, loopOf, courseVersion, useCourse, eventDate, foliage, foliageOf, PROFILES, WEEK_ACTIONS, WINTER_ACTIONS,
   rng, hashStr, gauss, fbm, vnoise, lieAt, lieRaw, heightAt, greenRadius, cupOk, GREEN_KINDS, TERRAIN_LATEST, stanceAt, stanceFx, terrainVersion, slopeLevel, greenEdgeDist, greenGrad, pathInfo, pointAtS, inWater, inWater1, inWater2, waterDist, waterVersion, WATER_LATEST, useWater, teePos, pinFor, eventInfo, eventEnv, forecast,
   troubleOptions, nearestOut, greenZ, simulateShot, simulatePutt, runShot, decide, autoPutt, puttInfo, puttRead, predict, predictChip, lineTargets, knowledgeFor, candidateClubs, clubAllowed, shotKind, playDistance, expStrokes, judgeShot, chipClub, chipStyles, hazardOverlap, landingWater, approachMode, hazardCarry, approachPlan, approachBrief, approachReason,
   bookEstimate, emptyBook, validateBag, playHoleAuto, aiRound, makeCtx, shotKey,
@@ -2480,6 +2513,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 let W = 360, H = 600, Q = 1;   // 지도 캔버스 픽셀 크기(화면 크기에 맞춰 바뀜), Q = CSS px 대비 배율
 const SCORE_NAME = { '-3': '알바트로스', '-2': '이글', '-1': '버디', 0: '파', 1: '보기', 2: '더블 보기', 3: '트리플 보기' };
 const HL_NAME = ['', '승부처', '컷 경계', '갈림길', '트러블', '위험한 티 구역', '버디 기회', '버디 기회'];
+let visit = null;
 let st = null;                 // 커리어 상태(엔진 소유 구조)
 let sel = null;                // 현재 샷 선택
 let busy = false;              // 샷 연출 중 잠금(M3)
@@ -2487,13 +2521,13 @@ let previousResult=null, advanceTimer=0;
 let lastOut = null;            // 마지막 샷 결과(결과 줄용)
 let feed = [];                 // 하이라이트 자동 진행 기록
 let fxLog = [];                // 연출 기록(테스트·검증용: 어떤 샷에 리플레이가 나왔나)
-let prefs = { reduced: false, unit: 'm', macro: true };
+let prefs = { reduced: !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, unit: 'm', macro: true };
 try { prefs = Object.assign(prefs, JSON.parse(localStorage.getItem(G.SAVE_KEY + '-prefs') || '{}')); } catch (e) { }
 
 /* ───────── 저장 ───────── */
 let saveMsg = '';
 function save() {
-  if (!st) return;
+  if (!st || visit) return;
   try { localStorage.setItem(G.SAVE_KEY, G.serialize(st)); saveMsg = '저장됨'; }
   catch (e) { saveMsg = '저장 실패: ' + e.message; }
 }
@@ -2519,6 +2553,7 @@ function render() {
   const app = $('#app');
   document.body.classList.toggle('playing', !!(st && st.phase === 'playing'));
   if (!st) { app.innerHTML = titleScreen(); bindCommon(); return; }
+  if(visit && st.phase!=='playing') { const R=G.curRound(st);app.innerHTML=`<main class="card"><p class="k">연습 종료</p><h2>${visit.venue} · ${R.holes.length}홀</h2><p>${R.holes.reduce((n,h)=>n+h.strokes,0)}타 · 공식 기록 미반영</p><button data-act="leaveVisit">방문 종료</button></main>`;bindCommon();return; }
   switch (st.phase) {
     case 'playing': return renderPlay();
     default: app.innerHTML = topbar() + `<main>${hubScreen()}</main>`;
@@ -2535,6 +2570,10 @@ function titleScreen() {
   } else if (s.blocked) cont = '<div class="card warnbox">저장소에 접근할 수 없어 이어하기를 사용할 수 없습니다.</div>';
   else if (s.err) cont = `<div class="card warnbox">저장을 읽을 수 없습니다: ${esc(s.err)}<br><button class="warn" data-act="wipe">저장 지우기</button></div>`;
   return `<div class="title"><div class="hero"><p class="k">FIELDNOTE / CADDIE</p><h1>가람산 투어 캐디</h1><p class="tag">공략은 캐디가, 스윙은 선수가.</p>${RIDGE}</div>
+  <section class="card visits"><p class="k">DOMESTIC / PRACTICE</p><h2 class="h">국내 코스 방문</h2>
+  <p>원하는 18홀을 선택하세요. 파·거리·배치는 게임 재구성이며, 방문 기록은 커리어에 저장되지 않습니다.</p>
+  <div><b>화성 · 리베라CC</b><small>물가에서 돌아가는 길</small><button data-visit="lake">Lake → Valley</button><button data-visit="pine">Pinehill → Cherryhill</button></div>
+  <div><b>고양 · 서울·한양CC</b><small>완만한 구릉과 포대 그린</small><button data-visit="old">OLD 코스</button><button data-visit="new">NEW 코스</button></div></section>
   ${cont}${s.st ? '<details class="card fold newc"><summary>다른 선수로 새로 시작</summary>' : '<div class="card newc"><p class="k">NEW CAREER</p><h2 class="h">새 커리어</h2>'}
   <label class="field"><span>선수 이름</span><input type="text" id="pname" maxlength="10" value="한결" autocomplete="off"></label>
   <label class="field"><span>선수 외형 · 시작 능력 동일</span><select id="player-look">${playerOptions()}</select></label>
@@ -2738,6 +2777,7 @@ function shotId() { const R = G.curRound(st); return R && R.hole ? `${st.ev.roun
 let S = null;
 function renderPlay() {
   const R = G.curRound(st);
+  if (R.suspended && visit) G.ackSuspension(st);
   if (R.suspended) { document.body.classList.remove('playing'); $('#app').innerHTML = topbar() + `<main>${suspendCard()}</main>`; bindCommon(); return; }
   if (R.mode === 'highlight' && !busy && !lastOut) {
     const before = snapshotCount();
@@ -2770,6 +2810,7 @@ function posText() {
 }
 function playBar() {
   const R = G.curRound(st), Hh = R.hole, h = S.ctx.h;
+  if(visit)return `<header class="pbar excursion ${visit.style}"><div class="pt"><b>${visit.venue} · ${G.loopOf(h.loop).name}</b><span>가상 연습 · ${R.hi+1}/18홀 · 파 ${h.par} · ${Hh.total+1}타째</span></div><button data-act="leaveVisit">방문 종료</button></header>`;
   const rl = st.ev.playoff && st.ev.playoff.active ? '연장' : (st.ev.round + 1) + 'R';
   return `<header class="pbar"><button class="ic" data-act="menu" aria-label="메뉴" aria-haspopup="dialog">☰</button>
   <div class="pt"><b>${R.hi + 1}번 홀</b><span>파 ${h.par} · ${Hh.total + 1}타째 · ${rl}</span></div>${saveMsg.startsWith('저장 실패') ? '<b role="alert">저장 실패</b>' : '<i class="live" aria-hidden="true">LIVE</i>'}<div class="ps" id="pos">${posText()}</div></header>`;
@@ -3598,6 +3639,8 @@ function treeChunk(h, cx, cy) {
     // 이전 빌드와 같은 자리·종류·크기 규칙(같은 해시)
     const r0 = hash2(gx, gy, seed), r1 = hash2(gx, gy, seed + 1), r2 = hash2(gx, gy, seed + 2), r3 = hash2(gx, gy, seed + 3), r4 = hash2(gx, gy, seed + 4), r5 = hash2(gx, gy, seed + 5);
     const wx = (gx + r0) * TREE_SP, wy = (gy + r1) * TREE_SP, l = G.lieAt(h, wx, wy);
+    // Leave the tee-side lake shore open and space the parkland groves.
+    if(h.visit && ((h.visit==='lake' && wx<0 && Math.abs(wy)<56 && wx>-120) || r0<(h.visit==='park'?.77:.55)))continue;
     if (spec.some(q => Math.hypot(wx - q[0], wy - q[1]) < q[2] + 2.5)) continue;   // 독립수 자리는 독립수 한 그루만
     let shrub = false;
     if (l !== L.TREES && !(l === L.OB && r2 < .75)) {
@@ -4271,6 +4314,7 @@ function turfTones(ctx) {
   let fwA = mix(fw, [fw[0] * .9, fw[1] * .94, fw[2] * .86], .5), fwB = fwL.map(c => c * 1.04);
   if (he.ground === 3) { fwA = mix(fwA, [176, 164, 104], .2); fwB = mix(fwB, [176, 164, 104], .2); }
   const r0 = mix(P.cut, ro2, .8), d0 = mix(dp, ro2, .35);
+  if(ctx.h.visit){const cool=ctx.h.visit==='lake';fwA=mix(fwA,cool?[62,132,109]:[158,152,83],.46);fwB=mix(fwB,cool?[107,165,127]:[180,168,98],.46);}
   const T = { P, SK, sky, pr, heavy, wet, frost: he.ground === 0, fwA: fwSoft(fwA), fwB: fwSoft(fwB), rough: mix(r0, [r0[0] * .82, r0[1] * .86, r0[2] * .8], .28), deep: mix(d0, [d0[0] * .78, d0[1] * .82, d0[2] * .76], .2),
     green: mix(P.gr, P.gr2, .42), fringe: mix(mix(P.fr, fw, dorm * .4), P.gr, .22), sand: heavy || wet ? [196, 176, 134] : [230, 214, 172], floor: P.floor.map(c => c * .82), water: mix(SK.wM, SK.wR, .5) };
   if (wet || heavy) for (const k of ['fwA', 'fwB', 'rough', 'deep', 'green', 'fringe', 'floor']) T[k] = [T[k][0] * .88, T[k][1] * .93, T[k][2] * .9];
@@ -4426,7 +4470,7 @@ function swingScene(ctx, look) {
   const proj = (x, y, z) => { const ex = x - Cx, ey = y - Cy, d = ex * dvx + ey * dvy; return [fx + Fp * (ex * ux + ey * uy) / d, hz + Fp * (CAM_H - (z || 0)) / d, d]; };
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const late = T.pr.season === 'late', aut = T.pr.season === 'autumn', wetSky = sk === 'rain' || sk === 'heavy';
-  const skyH = sk === 'heavy' ? [158, 166, 170] : sk === 'rain' ? [186, 194, 198] : sk === 'cloudy' ? [204, 210, 214] : late ? [206, 212, 214] : aut ? [212, 220, 218] : [204, 222, 232];
+  const skyH = h.visit==='lake'?[181,221,230]:h.visit==='park'?[239,223,185]:sk === 'heavy' ? [158, 166, 170] : sk === 'rain' ? [186, 194, 198] : sk === 'cloudy' ? [204, 210, 214] : late ? [206, 212, 214] : aut ? [212, 220, 218] : [204, 222, 232];
   const skyZ = sk === 'heavy' ? [112, 122, 130] : sk === 'rain' ? [138, 152, 164] : sk === 'cloudy' ? [156, 170, 184] : late ? [128, 158, 190] : [104, 156, 208];
   const hazeD = sk === 'heavy' ? 150 : sk === 'rain' ? 260 : sk === 'cloudy' ? 480 : 820, hazeAt = d => (1 - Math.exp(-d / hazeD)) * .92;
   // 1) 하늘: 그 라운드 날씨 그대로(맑음 = 푸른 하늘·햇무리·옅은 구름, 흐림·비 = 고른 구름층)
@@ -4438,7 +4482,7 @@ function swingScene(ctx, look) {
   const span = hz, rock = mix(T.P.dp, [86, 100, 112], .55), wetHz = sk === 'heavy' ? .3 : sk === 'rain' ? .18 : sk === 'cloudy' ? .08 : 0;
   for (const [top, amp, fq, hz0, sd0] of [[.40, .22, 1.05, .74, 3], [.25, .15, 1.8, .52, 17], [.115, .075, 3.0, .26, 31]]) {
     const haze = Math.min(.96, hz0 + wetHz), col = mix(rock, skyH, haze), n = 96, pts = [];
-    for (let i = 0; i <= n; i++) { const u = i / n, v = G.fbm(u * fq + sd0 * .37, sd0 * 1.7, 4, h.seed + sd0) - .5, big = G.fbm(u * fq * .35 + sd0, 9.1, 2, h.seed + sd0 * 3) - .5; pts.push([u * W, hz - span * (top + amp * (v * 1.3 + big * 1.1))]); }
+    for (let i = 0; i <= n; i++) { const u = i / n, v = G.fbm(u * fq + sd0 * .37, sd0 * 1.7, 4, h.seed + sd0) - .5, big = G.fbm(u * fq * .35 + sd0, 9.1, 2, h.seed + sd0 * 3) - .5; pts.push([u * W, hz - span * (h.visit==='lake'?top*(.4+1.35*Math.abs(u-.52))+amp*v:h.visit==='park'?top*(.43+.23*Math.cos(u*7+sd0))+amp*.26*v:top + amp * (v * 1.3 + big * 1.1))]); }
     const path = () => { g.beginPath(); g.moveTo(0, hz + 2); for (const q of pts) g.lineTo(q[0], q[1]); g.lineTo(W, hz + 2); g.closePath(); };
     const lg = g.createLinearGradient(0, hz - span * (top + amp), 0, hz); lg.addColorStop(0, css(col, 1)); lg.addColorStop(1, css(mix(col, skyH, .45 + haze * .3), 1));
     path(); g.fillStyle = lg; g.fill();
@@ -4872,6 +4916,16 @@ function shotHud(res, ctx, dec, look) {
 }
 /* 샷 카메라: 기록된 결과(res)를 구간별로 재생만 한다. 구간 = 스윙 → 임팩트 근접 → 피니시 → 탄도 추적 → 착지(바운스·런) / 퍼트는 스트로크 → 구름.
  * o.club·o.dec = 기록된 결정(그림 선택·퍼트 겨냥), o.segs = 재생할 구간만, o.slow = 구간별 느린 배율, o.replay = 리플레이(하단 띠는 DOM이 맡는다) */
+// A single live finish, framed in the coordinate system of the recorded shot.
+function finishLens(kind,lie,holed){return kind==='putt'?'putt':lie===L.BUNKER?'sand':holed&&kind==='chip'?'chip':'approach';}
+function finishTransform(lens,f,q,w,h){
+  const t=f*f*(3-2*f), arc=Math.sin(Math.PI*f);
+  // Track sideways off the sand lip, descend from above on an approach,
+  // or hold the cup axis on a putt. A chip-in arcs in from the landing side.
+  const [gain,dx,dy]={sand:[.55,.30,-.16],approach:[.34,0,.38],chip:[.78,-.20,.10],putt:[.72,0,0]}[lens];
+  const z=1+gain*t,ax=Math.min(w,Math.max(0,q[0]+w*dx*arc)),ay=Math.min(h,Math.max(0,q[1]+h*dy*arc));
+  return [z,0,0,z,(1-z)*ax,(1-z)*ay];
+}
 function playCamera(res, ctx, done, o = {}) {
   const cv = $('#c'); if (!cv || (prefs.reduced && o.still === undefined)) return done();
   const x = cv.getContext('2d'), v = o.view || mapView || viewFor(ctx, false), bg = buildBg(ctx, v);
@@ -4891,6 +4945,7 @@ function playCamera(res, ctx, done, o = {}) {
     const span = Math.hypot(en[0] - la[0], en[1] - la[1]), sB = clamp(Math.min(W, H) * .55 / Math.max(6, span), 4 * Q, 12 * Q);
     B = centerView([(la[0] + en[0]) / 2, (la[1] + en[1]) / 2], sB, 'camB'); bgB = camDepth(ctx, B, buildBg(ctx, B));
   }
+  const lens=o.finishZoom?finishLens(res.kind,ctx.lie,res.holed):null;
   const LM = !putt && !drop ? landModel(res, ctx, apexM) : null, PM = putt ? puttModel(res, ctx, o.dec) : null;
   const CS = PM && (PM.contact || (res.holed && !res.auto)) ? cupCamSetup(res, pin, v) : null;   // 컵 근접 카메라: 립 접촉·홀인만(탭인·빗나감·짧은 퍼트는 없음)
   const carry = Math.hypot(la[0] - st0[0], la[1] - st0[1]), DESC = 380, HOLD = 420, landMs = LM ? clamp(LM.T * 1000, 500, 3000) : 0;
@@ -4910,7 +4965,7 @@ function playCamera(res, ctx, done, o = {}) {
   if (o.segs) { const f = segs.filter(s => o.segs.includes(s[0])); if (f.length) segs = f; }
   if (o.slow) segs.forEach(s => { s[1] *= o.slow[s[0]] || 1; });
   const total = segs.reduce((a, s) => a + s[1], 0), t0 = performance.now();
-  camStat = Object.assign(camStat || {}, { segs: segs.map(s => [s[0], Math.round(s[1])]), swing: GS && !putt ? { addr: slowSw ? 0 : ADDR, impact: GS.impact, end: GS.times[GS.n - 1], rate: slowSw ? 1 / SLOW_RATE : 1, hold: IMP_HOLD, win: slowSw ? SLOW_WIN : null, n: GS.n, impIdx: GS.times.indexOf(GS.impact), log: SW.log } : null, look, player: st?G.playerAppearance(st).id:'han', outcome:res.outcome, land: LM ? { run: +LM.run.toFixed(2), hops: LM.hops, T: +LM.T.toFixed(2), lie: LM.lie } : null, putt: PM ? { len: +PM.len.toFixed(2), cls: PM.cls, side: PM.side, contact: PM.contact, ms: Math.round(PM.ms), ev: PM.events.map(e => e.type) } : null });
+  camStat = Object.assign(camStat || {}, { lens, segs: segs.map(s => [s[0], Math.round(s[1])]), swing: GS && !putt ? { addr: slowSw ? 0 : ADDR, impact: GS.impact, end: GS.times[GS.n - 1], rate: slowSw ? 1 / SLOW_RATE : 1, hold: IMP_HOLD, win: slowSw ? SLOW_WIN : null, n: GS.n, impIdx: GS.times.indexOf(GS.impact), log: SW.log } : null, look, player: st?G.playerAppearance(st).id:'han', outcome:res.outcome, land: LM ? { run: +LM.run.toFixed(2), hops: LM.hops, T: +LM.T.toFixed(2), lie: LM.lie } : null, putt: PM ? { len: +PM.len.toFixed(2), cls: PM.cls, side: PM.side, contact: PM.contact, ms: Math.round(PM.ms), ev: PM.events.map(e => e.type) } : null });
   const still = o.still !== undefined;   // 검증용 정지 프레임(o.still = 전체 길이의 0..1): 화면 요소·애니메이션 없이 한 장만 그린다
   if (!still) cupCamLog = [];   // 컵 근접 카메라 프레임 기록은 샷마다 새로
   const sk = still ? null : $('#skip'); if (sk) { sk.hidden = false; sk.onclick = () => { skipFx = true; }; }
@@ -4949,7 +5004,7 @@ function playCamera(res, ctx, done, o = {}) {
       bunkerSpray(x,ctx,bx,by,pm,t);
       x.restore();
     }else drawImpact(x, ctx, look, contact, f, o.replay); camLabel(x, res.outcome ? res.outcome.label+' · 임팩트' : o.replay || putt ? '임팩트' : '임팩트 · 느린 화면'); },
-    finishZoom:f=>{const z=1+.28*smooth(f),q=putt?toPx(v,...en):bgB.p(...toPx(B,...en));x.setTransform(z,0,0,z,(1-z)*q[0],(1-z)*q[1]);if(putt){x.drawImage(bg,0,0);drawPin(x,...toPx(v,...pin),Q,true,3*Q);}else{draw.land(1,DESC+landMs+HOLD,true);}camLabel(x,o.finishZoom);},
+    finishZoom:f=>{const q=putt?toPx(v,...en):bgB.p(...toPx(B,...en));x.setTransform(...finishTransform(lens,f,q,W,H));if(putt){x.drawImage(bg,0,0);drawPin(x,...toPx(v,...pin),Q,true,3*Q);}else{draw.land(1,DESC+landMs+HOLD,true);}camLabel(x,o.finishZoom);},
     drop: f => {
       const q = 1 - Math.pow(1 - f, 2.2), bx = st0[0] + (en[0] - st0[0]) * q, by = st0[1] + (en[1] - st0[1]) * q, zoom = 1 + .25 * smooth(f * 2), [px, py] = toPx(v, bx, by);
       x.setTransform(zoom, 0, 0, zoom, W / 2 - px * zoom + (px - W / 2) * .6, H / 2 - py * zoom + (py - H / 2) * .6);
@@ -4971,7 +5026,7 @@ function playCamera(res, ctx, done, o = {}) {
       // Broadcast follow shot: terrain, flag, ball and its shadow use one projection.
       const bend=res.flightBend||[0,0], world=(t,j)=>st0[j]+(la[j]-st0[j])*t+bend[j]*(t*t-t)*2.1;
       const screen=t=>{const [px,py,k]=flightDepth.p(...toPx(v,world(t,0),world(t,1)));const h=4*t*(1-t)*apexM;return [px,py,Math.min(H*.34,h*v.s*.67*k),k];};
-      const u=f*.90,[gx,gy,lift,k]=screen(u),z=1.10+.12*smooth(f);
+      const u=f*.90,[gx,gy,lift,k]=screen(u),z=lens==='sand'?1.68-.45*smooth(f):lens==='approach'?1+.32*smooth(f):lens==='chip'?1.34+.20*smooth(f):1.10+.12*smooth(f);
       x.setTransform(z,0,0,z,clamp(W*.53-z*gx,W*(1-z),0),clamp(H*.55-z*(gy-lift*.5),H*(1-z),0));x.drawImage(flightDepth.cv,0,0);
       const [fx,fy,kp]=flightDepth.p(...toPx(v,...pin));drawPin(x,fx,fy,Q*kp,false);
       for(let i=1;i<=16;i++){const ta=Math.max(0,u-.24*(17-i)/16),tb=Math.max(0,u-.24*(16-i)/16),a=screen(ta),b=screen(tb);x.beginPath();x.moveTo(a[0],a[1]-a[2]);x.lineTo(b[0],b[1]-b[2]);x.strokeStyle=`rgba(255,245,208,${.05+.59*i/16})`;x.lineWidth=Q*(.65+.8*i/16);x.stroke();}
@@ -5007,7 +5062,9 @@ function playCamera(res, ctx, done, o = {}) {
   };
   const frame = t => { x.setTransform(1, 0, 0, 1, 0, 0); let acc = 0; for (const [id, ms] of segs) { if (t < acc + ms || id === segs[segs.length - 1][0]) return draw[id](clamp((t - acc) / ms, 0, 1), ms); acc += ms; } };
   if (still) { frame(clamp(o.still, 0, 1) * total); x.setTransform(1, 0, 0, 1, 0, 0); return done(); }
+  const cameraOwner=st;
   (function f(now) {
+    if(st!==cameraOwner)return;
     const t = skipFx ? total : Math.min(total, now - t0);
     frame(t);
     if (t < total) return document.hidden ? setTimeout(() => f(performance.now()), 50) : requestAnimationFrame(f);
@@ -5060,6 +5117,7 @@ function playReplay(info, res, ctx, camO, done) {
 
 /* ───────── 입력 ───────── */
 function bindCommon() {
+  document.querySelectorAll('[data-visit]').forEach(b=>b.onclick=()=>enterPracticeCourse(b.dataset.visit));
   document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => act(b.dataset.act, b));
   document.querySelectorAll('[data-wk]').forEach(b => b.onclick = () => { const k = b.dataset.wk; const err = G.weeklyAction(st, k, k === 'swing' ? (sel && sel.grp) : undefined); msg(err); if (!err) { save(); render(); } });
   document.querySelectorAll('[data-wt]').forEach(b => b.onclick = () => { const k = b.dataset.wt; const err = G.winterAction(st, k, k === 'swing' ? (sel && sel.grp) : undefined); msg(err); if (!err) { save(); render(); } });
@@ -5071,6 +5129,9 @@ function bindCommon() {
 function msg(err) { const m = $('#msg'); if (!m) { if (err) alert(err); return; } m.hidden = !err; m.textContent = err || ''; }
 function act(a, btn) {
   switch (a) {
+    case 'leaveVisit': {
+      if(!visit)break;clearTimeout(advanceTimer);busy=false;visit=null;sel=lastOut=previousResult=null;feed=[];saveMsg='';st=loadSave().st||null;if(st)preloadCast();render();break;
+    }
     case 'new': {
       const name = ($('#pname').value || '한결').trim().slice(0, 10), seed = ($('#pseed') && $('#pseed').value.trim()) || String(Math.floor(Math.random() * 1e9));
       st = G.newCareer(seed, name); G.selectPlayer(st,$('#player-look').value); st.player.stats.stockShape = $('#stock-shape')?.value || 'straight'; st.created = Date.now(); save(); preloadCast(); render(); break;
@@ -5201,8 +5262,14 @@ function openBoard() {
   if (st.history.length) html += `<h2>지난 시즌</h2><table><tr><th>시즌</th><th>순위</th><th>포인트</th><th>우승</th><th>라이벌</th></tr>${st.history.map(h => { const me = h.standings.find(r => r.id === 'P'); return `<tr><td>${h.season}</td><td>${me.rank}</td><td>${Math.round(me.points)}</td><td>${me.wins}</td><td>${h.h2h.w}-${h.h2h.l}-${h.h2h.t}</td></tr>`; }).join('')}</table>`;
   overlay(`<p class="k">LEADERBOARD</p><h1>순위</h1>${html}`);
 }
+function enterPracticeCourse(key) {
+  if (!G.VISITS[key]) return;
+  document.querySelectorAll('.overlay').forEach(o=>o.remove());
+  visit=G.VISITS[key];st=G.newVisit(key);sel=lastOut=previousResult=null;feed=[];preloadCast();render();
+}
 function openSettings() {
-  const o = overlay(`<p class="k">SETTINGS</p><h1>설정</h1><label class="field"><span>선수 외형 · 능력 변화 없음</span><select id="active-player">${playerOptions(G.playerAppearance(st).id)}</select></label><label class="opt-row"><input type="checkbox" id="rm" ${prefs.reduced ? 'checked' : ''}><span><b>움직임 줄이기</b><small>카메라·리플레이 생략, 결과 동일</small></span></label><label class="opt-row"><input type="checkbox" id="mc" ${prefs.macro !== false ? 'checked' : ''}><span><b>스윙 뒤 임팩트 근접 화면</b><small>끄면 스윙 → 탄도로 바로</small></span></label><p class="muted">저장 ${G.SAVE_KEY} · v${G.SAVE_VERSION} · 시드 ${esc(st.seed)}</p>`);
+  const o = overlay(`<p class="k">SETTINGS</p><h1>설정</h1><label class="field"><span>임시 라운드 · 구장과 코스 선택</span><select id="visit-route"><optgroup label="화성 리베라CC"><option value="lake">리베라CC · Lake → Valley</option><option value="pine">리베라CC · Pinehill → Cherryhill</option></optgroup><optgroup label="고양 서울·한양CC"><option value="old">서울·한양CC · OLD</option><option value="new">서울·한양CC · NEW</option></optgroup></select></label><p class="muted">게임용 가상 18홀입니다. 방문 종료 시 기존 투어로 돌아갑니다.</p><button id="enter-visit">임시 라운드 시작</button><label class="field"><span>선수 외형 · 능력 변화 없음</span><select id="active-player">${playerOptions(G.playerAppearance(st).id)}</select></label><label class="opt-row"><input type="checkbox" id="rm" ${prefs.reduced ? 'checked' : ''}><span><b>움직임 줄이기</b><small>카메라·리플레이 생략, 결과 동일</small></span></label><label class="opt-row"><input type="checkbox" id="mc" ${prefs.macro !== false ? 'checked' : ''}><span><b>스윙 뒤 임팩트 근접 화면</b><small>끄면 스윙 → 탄도로 바로</small></span></label><p class="muted">저장 ${G.SAVE_KEY} · v${G.SAVE_VERSION} · 시드 ${esc(st.seed)}</p>`);
+  o.querySelector('#enter-visit').onclick=()=>enterPracticeCourse(o.querySelector('#visit-route').value);
   o.querySelector('#active-player').onchange=e=>{G.selectPlayer(st,e.target.value);preloadCast();save();};
   o.querySelector('#rm').onchange = e => { prefs.reduced = e.target.checked; savePrefs(); };
   o.querySelector('#mc').onchange = e => { prefs.macro = e.target.checked; savePrefs(); };
