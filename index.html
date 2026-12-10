@@ -119,6 +119,8 @@ details.sub{margin-top:12px}
 input[type=checkbox]{width:20px;height:20px;flex:none;margin:0;accent-color:var(--bb)}
 .clubs label:focus-within,.opt-row:focus-within{outline:3px solid var(--bb);outline-offset:2px}
 /* 겹침 창 */
+dialog.overlay{box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0}
+dialog.overlay::backdrop{background:transparent}
 .overlay{position:fixed;inset:0;background:#040813d9;display:flex;align-items:flex-start;justify-content:center;padding:20px 10px;overflow:auto;z-index:30;font-size:16px;line-height:1.5;color:var(--pt)}
 .overlay .card{max-width:860px;width:100%}
 .overlay.menu .card{max-width:440px}
@@ -283,6 +285,10 @@ details.opt{margin-top:12px}details.opt .field{margin-top:0}
 .ml.land{background:#fffbea;border-style:dashed}
 .ml.hz{background:#ffe1bd;color:#4a1f05;border:1.5px solid #9c4a16;border-left-width:5px;border-radius:2px}
 /* 낮은 화면: 두 경로와 shot을 한 줄에 놓아 지도 높이를 지킨다(등고선 숫자·라이 상자 자리) */
+/* 낮은 가로 화면에서 조정창이 열린 동안만 지도 최소 높이를 풀어 SHOT 자리를 확보한다. */
+@media(orientation:landscape) and (max-height:480px) and (max-width:899px){
+  .pv:has(#drawer:not([hidden])) .map{min-height:0}
+}
 @media(max-height:700px) and (max-width:899px){
   .dock[data-ap]{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:6px}
   .dock[data-ap]>*{grid-column:1/-1;min-width:0}
@@ -920,9 +926,9 @@ function eventEnvRaw(seed, season, idx) {
   const nRounds = ev.type === 'match' ? 2 : 24; // 3라운드 + 연장 최대 20홀(라운드 키 3~22)
   let accum = weekRain * .6;
   const baseDir = r() * 360;
-  for (let ri = 0; ri < nRounds; ri++) {
+  function drawDay(ri) {
     const rr = rng(`env|${seed}|${season}|${idx}|r${ri}`);
-    const rain = ri < 3 ? weekRain * (.15 + rr() * .35) : 0;
+    const rain = weekRain * (.15 + rr() * .35);
     accum = Math.max(0, accum * .7 + rain);
     const temp = lerp(pr.temp[0], pr.temp[1], rr());
     let dir = pr.varWind ? rr() * 360 : (baseDir + (rr() - .5) * 50 + 360) % 360;
@@ -933,31 +939,39 @@ function eventEnvRaw(seed, season, idx) {
     const dew = rr() < pr.dew;
     const light = ri < 3 && rr() < pr.light ? 4 + Math.floor(rr() * 12) : null;
     let green = pr.green; if (ground === 1 && green > 0) green -= 1;
+    return { temp, rain, accum, windDir: dir, windSpeed: speed, ground, green, frost, dew, light };
+  }
+  let day;
+  for (let ri = 0; ri < nRounds; ri++) {
+    const extra = ri >= ev.rounds;
+    if (!extra) day = drawDay(ri);
+    const {ground, green, dew, frost, light, windDir: dir, windSpeed: speed} = day;
     const holes = [];
     for (let hi = 0; hi < 18; hi++) {
+      const elapsed = extra ? 18 + hi : hi; // 연장은 같은 날 오후. 홀 키·핀·돌풍 난수는 유지한다.
       const hr = rng(`env|${seed}|${season}|${idx}|r${ri}|h${hi}`);
       const hid = ev.holes[hi], h = HOLES[hid];
-      const post = light !== null && hi >= light;
+      const post = light !== null && elapsed >= light;
       const acc2 = accum + (post ? 12 : 0);
       let g = ground;
       if (post && g > 1) g = acc2 > 22 ? 1 : g;
       if (h.dr[0] === 2 && acc2 > 9 && g >= 2) g = 1;
       if (h.dr[0] === 0 && g === 1 && acc2 < 40) g = 2;
-      if (frost && h.sh[0] && hi < 5) g = 0;
-      else if (frost && hi < 2) g = 0;
+      if (frost && h.sh[0] && elapsed < 5) g = 0;
+      else if (frost && elapsed < 2) g = 0;
       let gsf = [.84, 1, 1.18][green];
       if (g === 1 || post) gsf *= .9;
       if (h.dr[1] === 2 && acc2 > 12) gsf *= .9;
       if (h.sh[1] && (dew || acc2 > 12)) gsf *= .93;
-      if (dew && hi < 4) gsf *= .94;
-      if (frost && hi < 3) gsf *= 1.12;
+      if (dew && elapsed < 4) gsf *= .94;
+      if (frost && elapsed < 3) gsf *= 1.12;
       const wdir = dir + (hr() - .5) * (pr.steady ? 12 : 36);
       const wsp = Math.max(0, speed * (1 + (hr() - .5) * .3));
       // 홀 기준 바람 벡터 (m/s, +y = 그린 쪽으로 부는 바람 = 뒷바람)
       const a = (wdir - h.hd) * Math.PI / 180;
-      holes.push({ hid, ground: g, baseGround: ground, gsf: +gsf.toFixed(3), wx: Math.sin(a) * wsp, wy: Math.cos(a) * wsp, wsp, wdir, dew: dew && hi < 5, post });
+      holes.push({ hid, ground: g, baseGround: ground, gsf: +gsf.toFixed(3), wx: Math.sin(a) * wsp, wy: Math.cos(a) * wsp, wsp, wdir, dew: dew && elapsed < 5, post });
     }
-    rounds.push({ temp, rain, accum, windDir: dir, windSpeed: speed, ground, green, frost, dew, light, holes });
+    rounds.push({ ...day, dew: !extra && dew, frost: !extra && frost, light: extra ? null : light, holes });
   }
   return { ev, weekRain, rounds };
 }
@@ -1273,8 +1287,8 @@ function simulateShot(ctx, dec, key) {
   run = Math.max(0, run);
   const rp = rollPath(ctx, land[0], land[1], vx, vy, run, (landLie === L.GREEN || landLie === L.FRINGE || chip) ? pin : null);
   if (rp.holed) return Object.assign(res, { end: [pin[0], pin[1]], run, lie: L.GREEN, holed: true, note: '샷 이글·버디! 홀인' });
-  if (rp.lie === L.WATER) { const dp = dropFromWater(ctx, x, y, rp.x, rp.y); return Object.assign(res, { end: [dp.x, dp.y], run, lie: dp.lie, pen: 1, water: true, note: '굴러서 물에 빠짐 · 1벌타 · 자동 드롭' }); }
-  if (rp.lie === L.OB) return Object.assign(res, { end: [x, y], run, lie: ctx.lie, pen: 1, ob: true, note: '굴러서 OB · 1벌타 · 직전 위치에서 다시' });
+  if (rp.lie === L.WATER) { const dp = dropFromWater(ctx, x, y, rp.x, rp.y); return Object.assign(res, { end: [dp.x, dp.y], hazardEnd: [rp.x, rp.y], run, lie: dp.lie, pen: 1, water: true, note: '굴러서 물에 빠짐 · 1벌타 · 자동 드롭' }); }
+  if (rp.lie === L.OB) return Object.assign(res, { end: [x, y], hazardEnd: [rp.x, rp.y], run, lie: ctx.lie, pen: 1, ob: true, note: '굴러서 OB · 1벌타 · 직전 위치에서 다시' });
   const end = [rp.x, rp.y];
   return Object.assign(res, { end, run: hyp(end[0] - land[0], end[1] - land[1]), lie: lieAt(ctx.h, end[0], end[1]) });
 }
@@ -1295,10 +1309,11 @@ function puttRead(ctx) {
   const mag = hyp(g[0], g[1]) * 100;
   return { d, ux, uy, along, cross, mag, gx: g[0], gy: g[1] };
 }
+const isTapIn = d => d <= .5;
 function simulatePutt(ctx, dec, key) {
   const r = rng(key), pr = puttRead(ctx), d = pr.d;
   const res = { kind: 'putt', start: [ctx.ball.x, ctx.ball.y], strokes: 1, pen: 0, carry: 0, apex: 0 };
-  if (d <= .5) return Object.assign(res, { end: ctx.pin.slice(), holed: true, auto: true, run: d, lie: L.GREEN, note: '짧은 퍼트 자동 홀아웃' });
+  if (isTapIn(d)) return Object.assign(res, { end: ctx.pin.slice(), holed: true, auto: true, run: d, lie: L.GREEN, note: '짧은 퍼트 자동 홀아웃' });
   const gs = ctx.henv.gsf;
   const z1 = gauss(r), z2 = gauss(r);
   const pm = ctx.stats.acc.putter * fatigueMult(ctx.fatigue) * (ctx.adapt && ctx.adapt.putter ? 1.08 : 1);
@@ -1505,13 +1520,20 @@ function puttPath(res, pin, aimLat) {
   };
   const atT = t => t >= T ? { p: endP(), z: holed ? CUP_ZB : 0, ph: 'rest' } : at(Math.max(0, t));
   const aTot = holed ? d : A;
-  return { cls: C.cls, side, contact: C.contact, recorded: has, hang: !holed && !past && hyp(A - d, Lend) < CUP_RL, len, T, ms, tCup: holed || C.contact ? [events[0].t, C.cls === 'lipout' ? events[1].t : T] : null, events, at: atT,
+  return { cls: C.cls, side, contact: C.contact, recorded: has, hang: !holed && !past && hyp(A - d, Lend) < CUP_RL, launchSpeed: v0, len, T, ms, tCup: holed || C.contact ? [events[0].t, C.cls === 'lipout' ? events[1].t : T] : null, events, at: atT,
     pos: k => { const t = tOf(k), o = atT(t); o.t = t; o.q = clamp(((o.p[0] - sx) * ux + (o.p[1] - sy) * uy) / aTot, 0, 1); return o; } };
 }
 
 /* ───────────── 야디지북: 화면 정밀도만 바꾼다 ───────────── */
 function emptyBook() { return { clubs: {}, holes: {}, greens: {} }; }
-function bookAdd(book, club, sample) { (book.clubs[club] = book.clubs[club] || []).push(sample); if (book.clubs[club].length > 60) book.clubs[club].shift(); }
+function bookAdd(book, club, sample) {
+  const arr = book.clubs[club] = book.clubs[club] || [], indoor = sample.t === 'indoor';
+  arr.push(sample);
+  if (arr.length > 60) {
+    const same = s => (s.t === 'indoor') === indoor;
+    if (arr.filter(same).length > 60) arr.splice(arr.findIndex(same), 1);
+  }
+}
 function bookEstimate(book, club, ground, season) {
   // 반환: 캐리 계수(실제/기준), 표본 수, 범위 확대 계수, 런 계수(지면별)
   const arr = (book && book.clubs[club]) || [];
@@ -1524,16 +1546,18 @@ function bookEstimate(book, club, ground, season) {
   }
   const nominal = CLUBS[club].c;
   const carry = w > 0 ? (sc + 2 * nominal * .97) / (w + 2) : nominal * .97;
-  const spread = 1 + 2.2 / Math.sqrt(1 + w);
+  const outdoorSpread = 1 + 2.2 / Math.sqrt(1 + w);
+  // 실내 기록은 표시상의 불확실성만 소폭 줄인다. 캐디 판단에는 야외 표본만 사용.
+  const spread = 1 + (outdoorSpread - 1) * (1 - .15 * nIndoor / (4 + nIndoor));
   const runRatio = rw > 0 ? (rs + CLUBS[club].roll) / (rw + 1) : CLUBS[club].roll;
-  return { carry, n, nIndoor, nExact, spread, runRatio, recency: arr.length ? (arr.some(s => s.s === season && !s.pre && s.t !== 'indoor') ? '이번 시즌' : arr.some(s => s.pre) ? '교정 이전' : '지난 시즌') : '미확인' };
+  return { carry, n, nIndoor, nExact, spread, outdoorSpread, runRatio, recency: arr.length ? (arr.some(s => s.s === season && !s.pre && s.t !== 'indoor') ? '이번 시즌' : arr.some(s => s.pre) ? '교정 이전' : '지난 시즌') : '미확인' };
 }
 
 /* ───────────── 결정과 추천(=자동 결정) ───────────── */
-function knowledgeFor(ctx) {
+function knowledgeFor(ctx, display = false) {
   // 자동 결정은 화면에 보이는 정보만 쓴다. 선수(캐디)는 야디지북, AI는 자기 기준 거리를 안다.
   if (ctx.isAI) return club => ({ carry: trueCarry(club, ctx.stats), spread: 1, runRatio: CLUBS[club].roll * (GROUND_RUN[ctx.shownGround] || 1) });
-  return club => { const e = bookEstimate(ctx.book, club, ctx.shownGround, ctx.season); return { carry: e.carry, spread: e.spread, runRatio: e.nExact ? e.runRatio : CLUBS[club].roll }; };
+  return club => { const e = bookEstimate(ctx.book, club, ctx.shownGround, ctx.season); return { carry: e.carry, spread: display ? e.spread : e.outdoorSpread, runRatio: e.nExact ? e.runRatio : CLUBS[club].roll }; };
 }
 function predict(ctx, know, club, tx, ty, risk) {
   const { x, y } = ctx.ball, D = Math.max(.5, hyp(tx - x, ty - y)), ux = (tx - x) / D, uy = (ty - y) / D;
@@ -1791,7 +1815,7 @@ function puttInfo(ctx) {
   const flow = pr.cross > .002 ? '오른쪽 → 왼쪽으로 흐름' : pr.cross < -.002 ? '왼쪽 → 오른쪽으로 흐름' : '좌우 흐름 거의 없음';
   const updown = pr.along > .004 ? '오르막' : pr.along < -.004 ? '내리막' : '평지';
   const downAngle = Math.atan2(-pr.gy, -pr.gx); // 공이 흐르는 방향(홀 좌표)
-  return { d: pr.d, level: lvl, levelName: SLOPE_NAME[lvl], flow, updown, downAngle, speedName: SPEED_NAME[ctx.greenLevel], text: `${flow} · ${updown} · 경사 ${SLOPE_NAME[lvl]} · 그린 ${SPEED_NAME[ctx.greenLevel]}` };
+  return { d: pr.d, tapIn: isTapIn(pr.d), level: lvl, levelName: SLOPE_NAME[lvl], flow, updown, downAngle, speedName: SPEED_NAME[ctx.greenLevel], text: `${flow} · ${updown} · 경사 ${SLOPE_NAME[lvl]} · 그린 ${SPEED_NAME[ctx.greenLevel]}` };
 }
 function autoPutt(ctx) {
   // 자동 퍼트도 화면 정보(방향 각도, 경사 단계, 빠르기 단계)만 쓴다
@@ -1948,8 +1972,8 @@ const WEEK_ACTIONS = {
   rest: { n: '휴식', cost: 0, fat: -18, d: '피로 크게 감소' }
 };
 const WINTER_ACTIONS = {
-  indoor: { n: '실내 타석', cost: 300, fat: 0, d: '클럽별 캐리 표본(실내 딱지, 야외 거리 추정에는 미반영)' },
-  pt: WEEK_ACTIONS.pt, swing: WEEK_ACTIONS.swing, rest: { n: '휴식', cost: 0, fat: 0, d: '변화 없음' }
+  indoor: { n: '실내 타석', cost: 300, fat: 0, d: '클럽별 실내 표본으로 야외 예상 범위만 조금 좁힌다. 기준 거리와 캐디 추천은 그대로' },
+  pt: WEEK_ACTIONS.pt, swing: { ...WEEK_ACTIONS.swing, d: '지정 클럽군 분산 감소. 겨울 교정은 적응 기간 없음. 기존 표본은 "교정 이전". 같은 클럽군을 다시 교정하면 비용이 오른다' }, rest: { n: '휴식', cost: 0, fat: 0, d: '변화 없음' }
 };
 function canAfford(st, cost) { return st.player.balance >= cost; }
 function trainingCost(st, act, group, winter) {
@@ -1973,8 +1997,8 @@ function applyTraining(st, act, group, winter) {
   }
   if (act === 'practice') practiceRound(st);
   if (act === 'indoor') {
-    const r = rng(`indoor|${st.seed}|${st.season}`);
-    for (const c of DEFAULT_BAG.concat(['W3', 'W7', 'H3', 'I4'])) if (c !== 'P') for (let i = 0; i < 4; i++) bookAdd(st.book, c, { c: trueCarry(c, P.stats) * (1 + gauss(r) * .02), r: 0, l: 0, g: -1, t: 'indoor', s: st.season + 1 });
+    const r = rng(`indoor|${st.seed}|${st.season}|${st.slots.length}`);
+    for (const c of DEFAULT_BAG.concat(['W7', 'H3', 'I4'])) if (c !== 'P') for (let i = 0; i < 4; i++) bookAdd(st.book, c, { c: trueCarry(c, P.stats) * (1 + gauss(r) * .02), r: 0, l: 0, g: -1, t: 'indoor', s: st.season + 1 });
   }
   return null;
 }
@@ -2204,6 +2228,7 @@ function playerShot(st, dec, opts = {}) {
 function slimDec(d) { const o = { kind: d.kind, club: d.club || 'P', line: d.line, risk: d.risk }; if (d.kind === 'putt') { o.aim = d.aim; o.pace = d.pace; } else { o.tx = +(+d.tx).toFixed(2); o.ty = +(+d.ty).toFixed(2); if (d.style) o.style = d.style; if (d.nudge) o.nudge = d.nudge; } return o; }
 function slimRes(r) { const f = v => +v.toFixed(2); const res = { start: r.start.map(f), land: r.land ? r.land.map(f) : null, end: r.end.map(f), carry: f(r.carry || 0), run: f(r.run || 0), apex: r.apex || 0, contact: f(r.contact || 0), lie: r.lie, pen: r.pen, strokes: r.strokes, holed: !!r.holed, water: !!r.water, ob: !!r.ob, treeHit: !!r.treeHit, note: r.note || '' };
   if (r.outcome !== undefined) res.outcome = r.outcome;
+  if (r.hazardEnd) res.hazardEnd = r.hazardEnd.map(f);
   if (r.flightBend !== undefined) res.flightBend = r.flightBend && r.flightBend.map(f);
   if (r.over !== undefined) res.over = f(r.over);
   if (r.latAtHole !== undefined) res.lat = +r.latAtHole.toFixed(3);   // lat: 컵 모션 재생용(홀 지점 옆 거리, mm)
@@ -2525,15 +2550,22 @@ let prefs = { reduced: !!window.matchMedia?.('(prefers-reduced-motion: reduce)')
 try { prefs = Object.assign(prefs, JSON.parse(localStorage.getItem(G.SAVE_KEY + '-prefs') || '{}')); } catch (e) { }
 
 /* ───────── 저장 ───────── */
-let saveMsg = '';
+let saveMsg = '', unsavedCareer = null; // 저장 실패 시 현재 탭에서만 이어하기
+let saveBase = null; // 이 탭이 마지막으로 읽거나 쓴 원본 저장 문자열
+const conflictMsg = '저장 실패 · 다른 탭에서 저장이 변경되었습니다. 새로고침해 최신 저장을 이어가세요.';
 function save() {
   if (!st || visit) return;
-  try { localStorage.setItem(G.SAVE_KEY, G.serialize(st)); saveMsg = '저장됨'; }
-  catch (e) { saveMsg = '저장 실패: ' + e.message; }
+  try {
+    if (localStorage.getItem(G.SAVE_KEY) !== saveBase) { unsavedCareer = st; saveMsg = conflictMsg; return; }
+    const raw = G.serialize(st);
+    localStorage.setItem(G.SAVE_KEY, raw); saveBase = raw; unsavedCareer = null; saveMsg = '저장됨';
+  }
+  catch (e) { unsavedCareer = st; saveMsg = '저장 실패: ' + e.message; }
 }
 function loadSave() {
+  if (unsavedCareer) return { st: unsavedCareer };
   let s;
-  try { s = localStorage.getItem(G.SAVE_KEY); } catch (e) { return { blocked: true }; }
+  try { s = localStorage.getItem(G.SAVE_KEY); saveBase = s; } catch (e) { return { blocked: true }; }
   if (!s) return { none: true };
   try { return { st: G.deserialize(s) }; } catch (e) { return { err: e.message }; }
 }
@@ -2545,7 +2577,7 @@ function topbar() {
   const ev = G.eventInfo(st.season, st.eventIdx), P = st.player;
   return `<header class="top"><div class="brand"><b>FIELDNOTE <em>/</em> CADDIE</b><span>시즌 ${st.season}/${G.SEASONS} · ${esc(ev.name)}</span></div>
   <div class="stat"><span class="money"><i>잔고</i><b>${won(P.balance)}</b></span><span><i>피로</i><b>${Math.round(P.fatigue)}</b></span></div>
-  <nav aria-label="바로가기"><button data-act="book">야디지북</button><button data-act="board">순위</button><button data-act="settings">설정</button><button data-act="title">처음</button></nav></header>${saveMsg.startsWith('저장 실패') ? '<div class="warnbox" role="alert">저장 실패 · 최근 진행이 저장되지 않았습니다.</div>' : ''}`;
+  <nav aria-label="바로가기"><button data-act="book">야디지북</button><button data-act="board">순위</button><button data-act="settings">설정</button><button data-act="title">처음</button></nav></header>${saveMsg.startsWith('저장 실패') ? `<div class="warnbox" role="alert">${saveMsg === conflictMsg ? conflictMsg : '저장 실패 · 최근 진행이 저장되지 않았습니다.'}</div>` : ''}`;
 }
 
 /* ───────── 화면 분기 ───────── */
@@ -2572,11 +2604,11 @@ function titleScreen() {
   return `<div class="title"><div class="hero"><p class="k">FIELDNOTE / CADDIE</p><h1>가람산 투어 캐디</h1><p class="tag">공략은 캐디가, 스윙은 선수가.</p>${RIDGE}</div>
   <section class="card visits"><p class="k">DOMESTIC / PRACTICE</p><h2 class="h">국내 코스 방문</h2>
   <p>원하는 18홀을 선택하세요. 파·거리·배치는 게임 재구성이며, 방문 기록은 커리어에 저장되지 않습니다.</p>
+  <label class="field"><span>방문·새 커리어 선수 외형 · 시작 능력 동일</span><select id="player-look">${playerOptions(s.st ? G.playerAppearance(s.st).id : undefined)}</select></label>
   <div><b>화성 · 리베라CC</b><small>물가에서 돌아가는 길</small><button data-visit="lake">Lake → Valley</button><button data-visit="pine">Pinehill → Cherryhill</button></div>
   <div><b>고양 · 서울·한양CC</b><small>완만한 구릉과 포대 그린</small><button data-visit="old">OLD 코스</button><button data-visit="new">NEW 코스</button></div></section>
-  ${cont}${s.st ? '<details class="card fold newc"><summary>다른 선수로 새로 시작</summary>' : '<div class="card newc"><p class="k">NEW CAREER</p><h2 class="h">새 커리어</h2>'}
+  ${unsavedCareer ? '<div class="warnbox" role="alert">저장 실패 · 이 탭에서만 이어갈 수 있습니다. 새로고침하면 최근 진행을 잃습니다.</div>' : ''}${cont}${s.st ? '<details class="card fold newc"><summary>다른 선수로 새로 시작</summary>' : '<div class="card newc"><p class="k">NEW CAREER</p><h2 class="h">새 커리어</h2>'}
   <label class="field"><span>선수 이름</span><input type="text" id="pname" maxlength="10" value="한결" autocomplete="off"></label>
-  <label class="field"><span>선수 외형 · 시작 능력 동일</span><select id="player-look">${playerOptions()}</select></label>
   <label class="field"><span>기본 구질</span><select id="stock-shape"><option value="straight">스트레이트</option><option value="fade">페이드 · 오른쪽 휨</option><option value="draw">드로우 · 왼쪽 휨</option></select></label>
   <details class="opt"><summary>시드 지정</summary><label class="field"><span>같은 시드는 같은 시즌 조건을 만듭니다</span><input type="text" id="pseed" placeholder="비우면 무작위" autocomplete="off"></label></details>
   <button class="primary" data-act="new">새 커리어 시작</button>
@@ -2643,7 +2675,7 @@ function previewCard(ev) {
 }
 function weeklyCard(ev) {
   const P = st.player, used = st.slots.length;
-  const acts = Object.entries(G.WEEK_ACTIONS).map(([k, a]) => { const c = G.trainingCost(st, k, sel && sel.grp); return `<button data-wk="${k}" ${c > P.balance ? 'disabled' : ''}>${a.n}<small>${c ? won(c) : '무료'}${k === 'swing' && !(sel && sel.grp) ? '~' : ''}</small></button>`; }).join('');
+  const acts = Object.entries(G.WEEK_ACTIONS).map(([k, a]) => { const c = G.trainingCost(st, k, sel && sel.grp); return `<button data-wk="${k}" ${c > P.balance ? 'disabled' : ''}>${a.n}<small>${c ? won(c) : '무료'}${k === 'swing' && !(sel && sel.grp) ? '~' : ''}</small><small>${a.d}</small></button>`; }).join('');
   const groups = Object.entries(G.GROUPS).map(([k, n]) => `<button data-grp="${k}" aria-pressed="${sel && sel.grp === k}">${n}</button>`).join('');
   const slotN = s => G.WEEK_ACTIONS[s.split(':')[0]].n + (s.includes(':') ? '(' + G.GROUPS[s.split(':')[1]] + ')' : '');
   return `<div class="card"><p class="k">EVENT WEEK · ${used}/2</p><h1>대회 주간</h1>${eventConditions(ev)}${forecastTable()}
@@ -2697,7 +2729,11 @@ function roundEndCard(ev) {
   if (ev.type === 'match') { const m = st.ev.match; extra = `<p>매치 결과: <b>${m.status > 0 ? '승리' : m.status < 0 ? '패배' : '무승부'}</b> (${m.holes.length}홀)</p>`; }
   else if (st.ev.playoff && st.ev.playoff.active) extra = `<p>연장: ${[...st.ev.playoff.log, G.playoffHoleScores(st)].map((l, i) => (i + 1) + '홀 ' + l.map(o => (o.id === 'P' ? '나' : (st.roster.find(a => a.id === o.id) || {}).name) + ' ' + o.s).join(' / ')).join(' · ')}</p>`;
   const board = ev.type === 'stroke' && R.order.length === 18 ? boardTable(G.liveBoard(st), 10) : '';
-  return `<div class="card"><p class="k">ROUND COMPLETE</p><h1>${R.order.length === 18 ? (st.ev.round + 1) + '라운드 종료' : '연장 홀 종료'} · ${R.holes.reduce((a, h) => a + h.strokes, 0)}타</h1>${scorecard(R)}${extra}
+  const total = R.holes.reduce((a, h) => a + h.strokes, 0);
+  const title = ev.type === 'match' && R.holes.length > 18
+    ? `연장 ${R.holes.length - 18}홀 ${R.holes[R.holes.length - 1].strokes}타 · 경기 합계 ${total}타`
+    : `${R.order.length === 18 ? (st.ev.round + 1) + '라운드 종료' : '연장 홀 종료'} · ${total}타`;
+  return `<div class="card"><p class="k">ROUND COMPLETE</p><h1>${title}</h1>${scorecard(R)}${extra}
   <p class="muted">판단 ${R.judge < .005 ? '추천과 같음' : R.judge.toFixed(2) + '타 손해'} · 실행 ${lossText(R.exec)} (성적에는 실제 타수만)</p>
   ${board}<details class="sub"><summary>같은 조건 복기 (공식 기록 불변)</summary>${shotsHtml}</details>
   <button class="primary" data-act="afterRound">다음으로</button></div>`;
@@ -2750,10 +2786,10 @@ function seasonEndCard() {
 }
 function winterCard() {
   const P = st.player;
-  const acts = Object.entries(G.WINTER_ACTIONS).map(([k, a]) => { const c = G.trainingCost(st, k, sel && sel.grp, true); return `<button data-wt="${k}" ${c > P.balance || st.slots.length >= 2 ? 'disabled' : ''}>${a.n}<small>${c ? won(c) : '무료'}${k === 'swing' && !(sel && sel.grp) ? '~' : ''}</small></button>`; }).join('');
+  const acts = Object.entries(G.WINTER_ACTIONS).map(([k, a]) => { const c = G.trainingCost(st, k, sel && sel.grp, true); return `<button data-wt="${k}" ${c > P.balance || st.slots.length >= 2 ? 'disabled' : ''}>${a.n}<small>${c ? won(c) : '무료'}${k === 'swing' && !(sel && sel.grp) ? '~' : ''}</small><small>${a.d}</small></button>`; }).join('');
   const groups = Object.entries(G.GROUPS).map(([k, n]) => `<button data-grp="${k}" aria-pressed="${sel && sel.grp === k}">${n}</button>`).join('');
   return `<div class="card"><p class="k">WINTER · ${st.slots.length}/2</p><h1>겨울 훈련</h1>
-  <p>${won(P.balance)}</p><h2>행동</h2><div class="row">${acts}</div><details class="sub"><summary>스윙교정 클럽군${sel && sel.grp ? ' · ' + G.GROUPS[sel.grp] : ''}</summary><div class="row">${groups}</div></details><p class="warnbox" id="msg" hidden></p>
+  <p>${won(P.balance)}</p><h2>행동</h2><div class="row acts">${acts}</div><details class="sub"><summary>스윙교정 클럽군${sel && sel.grp ? ' · ' + G.GROUPS[sel.grp] : ''}</summary><div class="row">${groups}</div></details><p class="warnbox" id="msg" hidden></p>
   <button class="primary" data-act="nextSeason">시즌 ${st.season + 1} 시작${st.slots.length < 2 ? ' (남은 칸 휴식)' : ''}</button></div>`;
 }
 function careerEndCard() {
@@ -2813,7 +2849,7 @@ function playBar() {
   if(visit)return `<header class="pbar excursion ${visit.style}"><div class="pt"><b>${visit.venue} · ${G.loopOf(h.loop).name}</b><span>가상 연습 · ${R.hi+1}/18홀 · 파 ${h.par} · ${Hh.total+1}타째</span></div><button data-act="leaveVisit">방문 종료</button></header>`;
   const rl = st.ev.playoff && st.ev.playoff.active ? '연장' : (st.ev.round + 1) + 'R';
   return `<header class="pbar"><button class="ic" data-act="menu" aria-label="메뉴" aria-haspopup="dialog">☰</button>
-  <div class="pt"><b>${R.hi + 1}번 홀</b><span>파 ${h.par} · ${Hh.total + 1}타째 · ${rl}</span></div>${saveMsg.startsWith('저장 실패') ? '<b role="alert">저장 실패</b>' : '<i class="live" aria-hidden="true">LIVE</i>'}<div class="ps" id="pos">${posText()}</div></header>`;
+  <div class="pt"><b>${R.hi + 1}번 홀</b><span>파 ${h.par} · ${Hh.total + 1}타째 · ${rl}</span></div>${saveMsg.startsWith('저장 실패') ? `<b role="alert">${saveMsg === conflictMsg ? conflictMsg : '저장 실패'}</b>` : '<i class="live" aria-hidden="true">LIVE</i>'}<div class="ps" id="pos">${posText()}</div></header>`;
 }
 /* 날씨 아이콘(직접 그린 SVG, 외부 자료 없음). 모양만으로 구분된다: 해 = 원 + 빛살, 흐림 = 구름, 약한 비 = 구름 + 방울 둘, 강한 비 = 구름 + 빗줄기 넷 */
 function wxIcon(k) {
@@ -2900,7 +2936,7 @@ function riskButtons() { return G.RISK.map((r, i) => `<button data-risk="${i}" a
 function predictionFor(dec) {
   if (dec.kind === 'chip') return G.predictChip(S.ctx, dec.style, [dec.tx, dec.ty], dec.risk);
   if (dec.kind === 'escape') return null;
-  return G.predict(S.ctx, S.know, dec.club, dec.tx, dec.ty, dec.risk);
+  return G.predict(S.ctx, G.knowledgeFor(S.ctx, true), dec.club, dec.tx, dec.ty, dec.risk);
 }
 function shortDec(d) {
   if (!d) return '';
@@ -2973,6 +3009,7 @@ function shotDock() {
 }
 function puttDock() {
   const info = G.puttInfo(S.ctx);
+  if (info.tapIn) return `<div class="read">홀까지 ${info.d.toFixed(1)}m · 짧은 퍼트는 1타로 홀아웃합니다.</div><div class="act"><button class="primary go" data-act="autoPutt">자동 홀아웃</button></div>`;
   // 경사 방향·세기와 그린 빠르기만. 정답 선·추천 세기·도달 위치는 보여 주지 않는다.
   const ang = -info.downAngle * 180 / Math.PI + 90;
   const arrow = `<svg width="38" height="38" viewBox="-23 -23 46 46" aria-hidden="true"><circle r="21" fill="#fff" stroke="#9aa58a"/><g transform="rotate(${ang.toFixed(0)})"><line x1="0" y1="12" x2="0" y2="-12" stroke="#285541" stroke-width="${2 + info.level * 1.5}"/><path d="M-6,-6 L0,-14 L6,-6" fill="none" stroke="#285541" stroke-width="${2 + info.level * 1.5}"/></g></svg>`;
@@ -2985,7 +3022,7 @@ function resultHtml() {
   const o = lastOut, e = o.entry, r = o.res, ctx = o.ctx, putt = e.dec.kind === 'putt';
   const contact = Math.abs(r.contact) < .33 ? '정타' : r.contact < 0 ? '힐 쪽 타격' : '토 쪽 타격';
   // 퍼팅은 판단 줄에도 추천 겨냥·세기를 쓰지 않는다
-  let judge = e.judge <= .02 ? `판단: 추천과 같거나 거의 같은 선택 (기대 ${e.exp.toFixed(2)}타)` : putt ? `판단: 기대 타수 ${e.judge.toFixed(2)}타 손해` : `판단: 추천(${decLabel(e.rec)})보다 기대 타수 ${e.judge.toFixed(2)}타 손해`;
+  let judge = e.judge < -.02 ? `판단: 추천보다 기대 타수가 ${(-e.judge).toFixed(2)}타 낮음` : e.judge <= .02 ? `판단: 추천과 같거나 거의 같은 선택 (기대 ${e.exp.toFixed(2)}타)` : putt ? `판단: 기대 타수 ${e.judge.toFixed(2)}타 손해` : `판단: 추천(${decLabel(e.rec)})보다 기대 타수 ${e.judge.toFixed(2)}타 손해`;
   if (o.overlap) judge += ' · 예상 범위가 물·OB에 겹침';
   let where = '';
   if (o.pred && r.land) { const dx = r.end[0] - o.pred.cx, dy = r.end[1] - o.pred.cy, lat = (dx * o.pred.uy - dy * o.pred.ux) / (o.pred.sdW || 1), lon = (dx * o.pred.ux + dy * o.pred.uy) / (o.pred.sdL || 1); where = ` 예상 범위 ${Math.abs(lat) < .7 ? '가운데' : lat > 0 ? '오른쪽' : '왼쪽'}${Math.abs(lon) > 1 ? (lon > 0 ? ' 먼 쪽' : ' 짧은 쪽') : ''}${Math.hypot(lat, lon) > 1.6 ? ' 바깥' : ''}.`; }
@@ -2995,7 +3032,7 @@ function resultHtml() {
   let head = '';
   if (o.holeDone) { const d = o.holeDone.strokes - o.holeDone.par; head = `<b class="hs-${scoreClass(d) || 'p'}">${SCORE_NAME[d] || (d > 0 ? '+' + d : d)}</b> `; }
   const where1 = r.holed ? '<b>홀인</b>' : `${G.LIE_NAME[r.lie]} · 핀 ${rem.toFixed(rem < 30 ? 1 : 0)}m`;
-  const line = `${r.outcome ? '<b>'+esc(r.outcome.label)+'</b> · ' : ''}${head}<span class="n">${o.stroke}타</span> ${esc(putt ? G.PACE_NAME[e.dec.pace] + ' 퍼트' : shortDec(e.dec).split(' · ')[0])} → ${where1}${e.res.pen ? ' · <b class="pen">'+esc(r.note||'벌타')+'</b>' : ''}`;
+  const line = `${r.treeHit ? '<b>나무에 맞음</b> · ' : r.outcome ? '<b>'+esc(r.outcome.label)+'</b> · ' : ''}${head}<span class="n">${o.stroke}타</span> ${esc(putt ? G.PACE_NAME[e.dec.pace] + ' 퍼트' : shortDec(e.dec).split(' · ')[0])} → ${where1}${e.res.pen ? ' · <b class="pen">'+esc(r.note||'벌타')+'</b>' : ''}`;
   const R = G.curRound(st);
   return `<div class="resline" id="resline">${line}</div>
   <details class="ana" id="ana"><summary>결과 분석</summary><div class="anab"><p>${esc(judge)}</p><p>${esc(exec)}</p><p>${esc(obs)}</p>${o.holeDone ? `<p>${o.holeDone.hi + 1}번 홀 ${o.holeDone.strokes}타 (파 ${o.holeDone.par})${o.match ? ' · ' + esc(o.match) : ''}</p>` : ''}</div></details>
@@ -4279,7 +4316,7 @@ function camLabel(x, t) { x.setTransform(1, 0, 0, 1, 0, 0); x.font = `700 ${12 *
 function shotLook(res, ctx, club) {
   const C = club && G.CLUBS[club], g = C ? C.g : '';
   if (res.kind === 'putt') return { set: 'putt', imp: 'putter', name: '퍼터' };
-  if (res.kind === 'chip' || res.kind === 'escape') return { set: 'chip', imp: 'wedge', name: res.kind === 'escape' ? '탈출' : C ? C.n : '웨지' };
+  if (res.kind === 'chip' || res.kind === 'escape') return { set: 'chip', imp: res.kind === 'chip' && /^I\d+$/.test(club) ? 'iron' : 'wedge', name: res.kind === 'escape' ? '탈출' : C ? C.n : '웨지' };
   if (g === 'wood') return { set: 'wood', imp: club === 'D' && ctx.lie === L.TEE ? 'wood' : 'woodturf', name: C.n };
   if (/^H\d/.test(club)) return { set: 'iron', imp: 'woodturf', name: C.n };   // 하이브리드: 헤드는 우드형(근접), 스윙 그림은 아이언 세트
   return { set: 'iron', imp: g === 'wedge' ? 'wedge' : 'iron', name: C ? C.n : '아이언' };
@@ -4643,7 +4680,7 @@ function drawSwing(x, ctx, look, t, sky, liveSand=false) {
 }
 /* 임팩트 근접: 클럽별 실제 지오메트리(드라이버·페어웨이우드·아이언·웨지·퍼터) 렌더 + 공 레이어. 타점(힐/정타/토)은 기록 그대로.
  * f 0→.4 헤드 접근, .4→.52 접촉(공이 페이스에 눌림), 이후 공은 페이스 법선 방향으로 떠나고 헤드는 타깃선으로 지나간다 */
-function drawImpact(x, ctx, look, contact, f, noBand) {
+function drawImpact(x, ctx, look, contact, f, noBand, puttModel) {
   const B = cutawayBg(ctx, 'impact'), F = GFX.impact, [cw, ch] = F.cell, im = gfxImg.impact, bi = F.balls[look.imp];
   // 타점 정합: 기록된 타점(contact, -1 힐 … +1 토)을 페이스 위 거리(±20mm)로 바꿔 헤드를 그만큼만 옮긴다. 예전에는 힐/토 판정이면
   // 무조건 렌더의 끝 타점(17mm) 그림을 써서, 살짝 빗맞은 공도 호젤에 붙어 보였다. 가장 가까운 렌더(힐·정타·토)를 고르고 남는 차이는 토 축 화면 방향으로 민다
@@ -4679,7 +4716,9 @@ function drawImpact(x, ctx, look, contact, f, noBand) {
     const sq = 1-.045*clamp((f-hit+.025)/.025,0,1), a = Math.atan2(ln[1], ln[0]);
     x.save(); x.translate(bx0, by0); x.rotate(a); x.scale(sq, 1 / Math.sqrt(sq)); x.rotate(-a); x.translate(-bx0, -by0); drawBall(ox, oy); x.restore();
   } else {
-    const u = (f-hit)/(1-hit), d = (u*7.2+u*u*.8)*sc, bx = bx0 + ln[0] * d, by = by0 + ln[1] * d;
+    // 퍼트는 이어지는 구름 장면과 같은 초속을 사용한다(근접 화면 기준 속도 2.5 m/s).
+    const speedScale = puttModel ? puttModel.launchSpeed / 2.5 : 1;
+    const u = (f-hit)/(1-hit), d = (u*7.2+u*u*.8)*sc*speedScale, bx = bx0 + ln[0] * d, by = by0 + ln[1] * d;
     if (bx < W + rb * 2 && by > -rb * 2) { x.save(); x.beginPath(); x.arc(bx, by, rb * 1.04, 0, 7); x.clip(); drawBall(ox + ln[0] * d, oy + ln[1] * d); x.restore(); }
   }
   if(sand){ // world metres and seconds, projected into the slow-motion close-up
@@ -4707,10 +4746,12 @@ function drawImpact(x, ctx, look, contact, f, noBand) {
 }
 /* 착지 뒤 바운스 → 런: 기록된 착지점(land)에서 정지점(end)까지 직선 위에서만 움직인다.
  * 튀는 높이·횟수는 착지한 지면(그린/페어웨이/러프/벙커)·지면 상태·정점 높이로, 굴러가는 감속은 일정한 마찰로 정한다. 거리 합 = 기록된 런 */
+// A penalty end is the next playable position, not the end of ball motion.
+function landingEnd(res) { return res.water || res.ob ? res.hazardEnd || res.land || res.start : res.end; }
 function landModel(res, ctx, apexM) {
-  const la = res.land || res.start, en = res.end, run = Math.hypot(en[0] - la[0], en[1] - la[1]), lie = G.lieAt(ctx.h, la[0], la[1]), gr = ctx.henv.ground, g = 9.81;
+  const la = res.land || res.start, en = landingEnd(res), run = Math.hypot(en[0] - la[0], en[1] - la[1]), lie = G.lieAt(ctx.h, la[0], la[1]), gr = ctx.henv.ground, g = 9.81;
   let e, n, a;
-  if (res.water || lie === L.WATER || lie === L.BUNKER) { e = 0; n = 0; a = 12; }
+  if (((res.water || res.ob) && !run) || lie === L.WATER || lie === L.BUNKER) { e = 0; n = 0; a = 12; }
   else if (lie === L.GREEN) { e = .36; n = 3; a = .8 / (ctx.henv.gsf || 1); }
   else if (lie === L.FRINGE || lie === L.FAIRWAY || lie === L.TEE) { e = .42; n = 3; a = 1.7; }
   else if (lie === L.ROUGH) { e = .24; n = 1; a = 4; }
@@ -4949,10 +4990,13 @@ function playCamera(res, ctx, done, o = {}) {
   const cv = $('#c'); if (!cv || (prefs.reduced && o.still === undefined)) return done();
   const x = cv.getContext('2d'), v = o.view || mapView || viewFor(ctx, false), bg = buildBg(ctx, v);
   const putt = res.kind === 'putt', drop = res.kind === 'unplayable', look = shotLook(res, ctx, o.club), contact = res.contact || 0;
-  look.outcome=res.outcome; look.apex=res.apex; look.carry=res.carry;
+  look.outcome=res.treeHit ? null : res.outcome; look.apex=res.apex; look.carry=res.carry;
   // 칩의 기록 정점은 기존 저장 그대로 둔다. 카메라만 구질별 출발각과 실제 캐리로 같은 포물선을 그린다.
   if (res.kind === 'chip' && ['roll','lob'].includes(o.dec?.style)) look.chipAngle = (o.dec.style === 'roll' ? 15 : 45) * Math.PI / 180;
-  const st0 = res.start, en = res.end, la = res.land || res.start, pin = ctx.pin, apexM = look.chipAngle != null ? res.carry * Math.tan(look.chipAngle) / 4 : Math.max(2, res.apex || 5);
+  // 탑볼은 기록 정점에 더한 3m가 짧은 캐리에서 지배적이다. 카메라만 클럽별 연속 높이를 사용한다.
+  const lowTop = res.kind === 'full' && res.outcome?.id === 'top' && !res.treeHit && res.carry > 0 && G.CLUBS[o.club];
+  if (lowTop) look.apex = res.carry * .13 * lowTop.apex * .08;
+  const st0 = res.start, en = landingEnd(res), la = res.land || res.start, pin = ctx.pin, apexM = lowTop ? look.apex : look.chipAngle != null ? res.carry * Math.tan(look.chipAngle) / 4 : Math.max(2, res.apex || 5);
   // 스윙 장면이 보는 방향: 기록된 결정의 목표(없으면 실제 착지 방향, 퍼트는 홀)
   sceneAim = o.dec && Number.isFinite(o.dec.tx) && Math.hypot(o.dec.tx - ctx.ball.x, o.dec.ty - ctx.ball.y) > .3 ? [o.dec.tx, o.dec.ty] : !putt && Math.hypot(la[0] - st0[0], la[1] - st0[1]) > .5 ? la : null;
   const cut = !drop && !res.auto && !!GFX, canSwing = cut && gfxReady('g_' + look.set), canImp = cut && gfxReady('impact') && !!GFX.impact.frames[look.imp + '_center'];
@@ -4992,7 +5036,7 @@ function playCamera(res, ctx, done, o = {}) {
   const hud = still || o.replay ? null : $('#shud'); if (hud) { const t = shotHud(res, ctx, o.dec, look); hud.innerHTML = t.html; hud.setAttribute('aria-label', t.aria); hud.hidden = false; }
   // Only reuse frames whose entire scene is static. Rain animates even at address.
   const dryAddress = !putt && !slowSw && !(roNow().rain > 2);
-  let addressDrawn = false, landingDrawn = false;
+  let addressDrawn = false, landingDrawn = false, puttRestDrawn = false;
   const draw = {
     swing: (f, ms) => {
       let t;
@@ -5022,7 +5066,7 @@ function playCamera(res, ctx, done, o = {}) {
       x.save();x.translate(W*.47,Math.max(H*.78,H-(H-by)*z));x.scale(z,z);x.translate(-bx,-by);drawSwing(x,ctx,look,gs.impact+t,bgA);
       bunkerSpray(x,ctx,bx,by,pm,t);
       x.restore();
-    }else drawImpact(x, ctx, look, contact, f, o.replay); camLabel(x, res.outcome ? res.outcome.label+' · 임팩트' : o.replay || putt ? '임팩트' : '임팩트 · 느린 화면'); },
+    }else drawImpact(x, ctx, look, contact, f, o.replay, PM); camLabel(x, look.outcome ? look.outcome.label+' · 임팩트' : o.replay || putt ? '임팩트' : '임팩트 · 느린 화면'); },
     finishZoom:f=>{const q=putt?toPx(v,...en):bgB.p(...toPx(B,...en));x.setTransform(...finishTransform(lens,f,q,W,H));if(putt){x.drawImage(bg,0,0);drawPin(x,...toPx(v,...pin),Q,true,3*Q);}else{draw.land(1,DESC+landMs+HOLD,true);}camLabel(x,o.finishZoom);},
     drop: f => {
       const q = 1 - Math.pow(1 - f, 2.2), bx = st0[0] + (en[0] - st0[0]) * q, by = st0[1] + (en[1] - st0[1]) * q, zoom = 1 + .25 * smooth(f * 2), [px, py] = toPx(v, bx, by);
@@ -5031,7 +5075,13 @@ function playCamera(res, ctx, done, o = {}) {
     },
     roll: (f, ms) => {
       // 퍼트: 지면에 붙어 구른다(튀지 않는다). 컵 주변은 컵 모션 그대로 — 떨어지는 공은 깊이만큼 작아지고 어두워진 뒤 사라지고, 립 아웃은 사라지지 않는다. 지나온 길만 가는 선으로 남긴다
-      const k = Math.min(1, f * ms / (ms - 250)), cur = PM.pos(k), [px, py] = toPx(v, cur.p[0], cur.p[1]), zoom = 1 + .25 * smooth(f * 2), r = Math.max(2.6 * Q, .1 * v.s);
+      const k = Math.min(1, f * ms / (ms - 250));
+      // 컵 창은 공이 멈춰도 페이드한다. 창이 없고 확대도 끝난 경우만 마지막 그림을 유지한다.
+      if (!CS && k === 1 && f >= .5) {
+        if (puttRestDrawn) return;
+        puttRestDrawn = true;
+      }
+      const cur = PM.pos(k), [px, py] = toPx(v, cur.p[0], cur.p[1]), zoom = 1 + .25 * smooth(f * 2), r = Math.max(2.6 * Q, .1 * v.s);
       x.setTransform(zoom, 0, 0, zoom, W / 2 - px * zoom + (px - W / 2) * .6, H / 2 - py * zoom + (py - H / 2) * .6);
       x.drawImage(bg, 0, 0); const [fx, fy] = toPx(v, pin[0], pin[1]); drawPin(x, fx, fy, Q * 1.35, v.s >= 6 * Q, r);
       x.strokeStyle = '#fff6c890'; x.lineWidth = 1.2 * Q / zoom; x.beginPath(); for (let i = 0; i <= 24; i++) { const q = toPx(v, ...PM.pos(k * i / 24).p); i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); } x.stroke();
@@ -5067,7 +5117,8 @@ function playCamera(res, ctx, done, o = {}) {
       else { st = LM.at(Math.min(LM.T, (tm - DESC) / landMs * Math.max(LM.T, .5))); const q = LM.run > 0 ? st.s / LM.run : 1; bw = [la[0] + (en[0] - la[0]) * q, la[1] + (en[1] - la[1]) * q]; z = st.z; }
       const [gx, gy, kb] = bgB.p(...toPx(B, bw[0], bw[1])), r = Math.max(3 * Q, .11 * B.s) * kb, py = gy - z * B.s * .5 * kb;
       const lp = bgB.p(...toPx(B, la[0], la[1])); x.strokeStyle = '#fff6c870'; x.lineWidth = 1.5 * Q; x.setLineDash([2 * Q, 3 * Q]); x.beginPath(); x.moveTo(lp[0], lp[1]); x.lineTo(gx, gy); x.stroke(); x.setLineDash([]);
-      const waterHit = res.water && tm >= DESC, gone = waterHit || (res.holed && st && st.done);
+      const waterAt = DESC + (LM.run ? landMs * LM.T / Math.max(LM.T, .5) : 0);
+      const waterHit = res.water && tm >= waterAt, gone = waterHit || (res.holed && st && st.done);
       if (!gone) {
         const lift=Math.max(0,gy-py),soft=Math.min(1,lift/(r*6));
         x.fillStyle=`rgba(8,18,12,${.40-.24*soft})`;x.beginPath();x.ellipse(gx+r*.30+Math.min(lift*.30,8*Q),gy+r*.34,r*(.91+.23*soft),r*(.5+.16*soft),0,0,7);x.fill();
@@ -5075,8 +5126,8 @@ function playCamera(res, ctx, done, o = {}) {
         // A small cover marking rotates with ground travel and settles with the ball.
         if(st && !st.hop && r>2.5*Q){const angle=(st.s/.02135)%(2*Math.PI);x.save();x.translate(gx,py);x.rotate(angle);x.strokeStyle='#718491';x.lineWidth=Math.max(.45,r*.13);x.beginPath();x.arc(0,0,r*.63,-1.05,.50);x.stroke();x.restore();}
       }
-      if(waterHit){const u=(tm-DESC)/1000; x.save();x.translate(lp[0],lp[1]);for(let j=0;j<3;j++){const age=u-j*.105;if(age<0||age>1.25)continue;const radius=(2+18*Math.sqrt(age+.002))*Q;x.strokeStyle=`rgba(219,239,230,${.64*(1-age/1.25)})`;x.lineWidth=Q*(1.25-age*.5);x.beginPath();x.ellipse(0,0,radius,radius*.49,-.09,0,Math.PI*2);x.stroke();}if(u<.34){for(let j=0;j<6;j++){const k=j-2.5,dy=(-Math.sin(Math.PI*u/.34)*(6+4*Math.cos(k)))*Q;x.fillStyle=`rgba(235,247,242,${.80*(1-u/.34)})`;x.beginPath();x.arc(k*u*13*Q,dy,Math.max(.45*Q,1.1*Q*(1-u/.34)),0,7);x.fill();}}x.restore();}
-      camLabel(x, !st ? '착지' : st.hop ? `바운스 ${st.hop}` : !st.done && LM.run > .3 ? `런 ${st.s.toFixed(1)}m` : '착지 · ' + (res.holed ? '홀인' : G.LIE_NAME[res.lie]));
+      if(waterHit){const u=(tm-waterAt)/1000; x.save();x.translate(gx,gy);for(let j=0;j<3;j++){const age=u-j*.105;if(age<0||age>1.25)continue;const radius=(2+18*Math.sqrt(age+.002))*Q;x.strokeStyle=`rgba(219,239,230,${.64*(1-age/1.25)})`;x.lineWidth=Q*(1.25-age*.5);x.beginPath();x.ellipse(0,0,radius,radius*.49,-.09,0,Math.PI*2);x.stroke();}if(u<.34){for(let j=0;j<6;j++){const k=j-2.5,dy=(-Math.sin(Math.PI*u/.34)*(6+4*Math.cos(k)))*Q;x.fillStyle=`rgba(235,247,242,${.80*(1-u/.34)})`;x.beginPath();x.arc(k*u*13*Q,dy,Math.max(.45*Q,1.1*Q*(1-u/.34)),0,7);x.fill();}}x.restore();}
+      camLabel(x, !st ? '착지' : st.hop ? `바운스 ${st.hop}` : !st.done && LM.run > .3 ? `런 ${st.s.toFixed(1)}m` : '착지 · ' + (res.ob ? 'OB' : res.water ? '물' : res.holed ? '홀인' : G.LIE_NAME[res.lie]));
     }
   };
   const frame = t => { x.setTransform(1, 0, 0, 1, 0, 0); let acc = 0; for (const [id, ms] of segs) { if (t < acc + ms || id === segs[segs.length - 1][0]) return draw[id](clamp((t - acc) / ms, 0, 1), ms); acc += ms; } };
@@ -5136,10 +5187,18 @@ function playReplay(info, res, ctx, camO, done) {
 
 /* ───────── 입력 ───────── */
 function bindCommon() {
-  document.querySelectorAll('[data-visit]').forEach(b=>b.onclick=()=>enterPracticeCourse(b.dataset.visit));
+  document.querySelectorAll('[data-visit]').forEach(b=>b.onclick=()=>enterPracticeCourse(b.dataset.visit,$('#player-look').value));
   document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => act(b.dataset.act, b));
-  document.querySelectorAll('[data-wk]').forEach(b => b.onclick = () => { const k = b.dataset.wk; const err = G.weeklyAction(st, k, k === 'swing' ? (sel && sel.grp) : undefined); msg(err); if (!err) { save(); render(); } });
-  document.querySelectorAll('[data-wt]').forEach(b => b.onclick = () => { const k = b.dataset.wt; const err = G.winterAction(st, k, k === 'swing' ? (sel && sel.grp) : undefined); msg(err); if (!err) { save(); render(); } });
+  for (const [attr, apply] of [['data-wk', G.weeklyAction], ['data-wt', G.winterAction]]) {
+    document.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = () => {
+      const k = b.getAttribute(attr), err = apply(st, k, k === 'swing' ? (sel && sel.grp) : undefined);
+      msg(err); if (err) return;
+      save(); render();
+      // 같은 자리에 새로 생긴 버튼만 잠근다. 잔고 부족 등 기존 비활성 상태는 유지한다.
+      const repeat = document.querySelector(`[${attr}="${k}"]:enabled`);
+      if (repeat) { repeat.disabled = true; setTimeout(() => { repeat.disabled = false; }, 350); }
+    });
+  }
   document.querySelectorAll('[data-grp]').forEach(b => b.onclick = () => { sel = Object.assign(sel || {}, { grp: b.dataset.grp }); render(); });
   document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { const err = G.startRound(st, b.dataset.mode); if (err) return msg(err); feed = []; lastOut = null; sel = null; save(); render(); });
   document.querySelectorAll('input[data-club]').forEach(c => c.onchange = () => { const on = [...document.querySelectorAll('input[data-club]')].filter(i => i.checked).map(i => i.dataset.club); st.ev.bag = on; $('#bagn').textContent = on.length; c.closest('label').classList.toggle('on', c.checked); });
@@ -5149,7 +5208,7 @@ function msg(err) { const m = $('#msg'); if (!m) { if (err) alert(err); return; 
 function act(a, btn) {
   switch (a) {
     case 'leaveVisit': {
-      if(!visit)break;clearTimeout(advanceTimer);busy=false;visit=null;sel=lastOut=previousResult=null;feed=[];saveMsg='';st=loadSave().st||null;if(st)preloadCast();render();break;
+      if(!visit)break;clearTimeout(advanceTimer);busy=false;visit=null;sel=lastOut=previousResult=null;feed=[];if(!unsavedCareer)saveMsg='';st=loadSave().st||null;if(st)preloadCast();render();break;
     }
     case 'new': {
       const name = ($('#pname').value || '한결').trim().slice(0, 10), seed = ($('#pseed') && $('#pseed').value.trim()) || String(Math.floor(Math.random() * 1e9));
@@ -5159,7 +5218,7 @@ function act(a, btn) {
     case 'wipe':
       try { localStorage.removeItem(G.SAVE_KEY); } catch (e) { $('.warnbox').textContent = '삭제 실패: ' + e.message; break; }
       render(); break;
-    case 'title': document.querySelectorAll('.overlay').forEach(o => o.remove()); st = null; render(); break;
+    case 'title': clearTimeout(advanceTimer); busy = false; document.querySelectorAll('.overlay').forEach(o => o.remove()); st = null; render(); break;
     case 'week': G.beginEventWeek(st); if (sel) delete sel.grp; save(); render(); break;
     case 'register': { const err = G.registerBag(st, st.ev.bag); if (err) return msg(err); save(); render(); break; }
     case 'afterRound': { const err = G.afterRound(st); if (err) return msg(err); lastOut = null; save(); render(); break; }
@@ -5168,9 +5227,9 @@ function act(a, btn) {
     case 'nextSeason': while (st.slots.length < 2) G.winterAction(st, 'rest'); G.nextSeason(st); save(); render(); break;
     case 'resume': G.ackSuspension(st); save(); render(); break;
     case 'menu': openMenu(); break;
-    case 'book': document.querySelectorAll('.overlay.menu').forEach(o => o.remove()); openBook(); break;
-    case 'board': document.querySelectorAll('.overlay.menu').forEach(o => o.remove()); openBoard(); break;
-    case 'settings': document.querySelectorAll('.overlay.menu').forEach(o => o.remove()); openSettings(); break;
+    case 'book': document.querySelector('.overlay.menu [data-close]')?.click(); openBook(); break;
+    case 'board': document.querySelector('.overlay.menu [data-close]')?.click(); openBoard(); break;
+    case 'settings': document.querySelector('.overlay.menu [data-close]')?.click(); openSettings(); break;
     case 'applyRec': applyRec(); break;
     case 'autoPutt': { if (busy) return; const d = G.autoPutt(S.ctx); fire(d); break; }
     case 'nextShot': clearTimeout(advanceTimer); if(!lastOut||busy)break;previousResult={record:lastOut, label:$('#resline')?.textContent||'',analysis:$('#ana')?.outerHTML||'',owner:st};lastOut = null; sel = sel ? { keepOpen: sel.keepOpen } : null; render(); break;
@@ -5259,7 +5318,22 @@ function fire(dec) {
 }
 
 /* ───────── 겹침 창: 메뉴·야디지북·순위·설정·복기 ───────── */
-function overlay(html, cls) { const o = document.createElement('div'); o.className = 'overlay' + (cls ? ' ' + cls : ''); o.innerHTML = `<div class="card">${html}<button class="primary" data-close="1">닫기</button></div>`; document.body.appendChild(o); o.querySelectorAll('[data-close]').forEach(b => b.onclick = () => o.remove()); o.onclick = e => { if (e.target === o) o.remove(); }; return o; }
+function overlay(html, cls) {
+  const o = document.createElement('dialog'); o.className = 'overlay' + (cls ? ' ' + cls : '');
+  o.innerHTML = `<div class="card">${html}<button class="primary" data-close="1">닫기</button></div>`;
+  o.setAttribute('aria-label', o.querySelector('h1')?.textContent || '경기 정보');
+  const dismiss = () => { o.close(); o.remove(); };
+  o.querySelectorAll('[data-close]').forEach(b => b.onclick = dismiss);
+  o.onclick = e => { if (e.target === o) dismiss(); };
+  o.oncancel = e => { e.preventDefault(); dismiss(); };
+  o.onkeydown = e => {
+    if (e.key !== 'Tab') return;
+    const items = o.querySelectorAll('button:enabled,select:enabled,input:enabled,[tabindex="0"]');
+    const first = items[0], last = items[items.length-1];
+    if (document.activeElement === (e.shiftKey ? first : last)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+  };
+  document.body.appendChild(o); o.showModal(); return o;
+}
 function openMenu() {
   const ev = G.eventOf(st), R = G.curRound(st), h = S && S.ctx.h, loop = h && G.loopOf(h.loop);
   const o = overlay(`<p class="k">MENU</p><h1>${esc(ev.name)}</h1><p class="muted">${loop ? esc(loop.name) + ' ' + h.num + '번 · ' + esc(loop.note) + ' · ' : ''}${ev.profile.name} · ${R.mode === 'highlight' ? '하이라이트' : '18홀 전체'} · ${esc(saveMsg)}</p>
@@ -5271,7 +5345,7 @@ function openBook() {
   const rows = G.CLUB_ORDER.filter(c => c !== 'P').map(c => { const e = G.bookEstimate(st.book, c, g === undefined ? 2 : g, st.season); const arr = st.book.clubs[c] || []; const off = arr.filter(s => s.t === 'official').length, pr = arr.filter(s => s.t === 'practice').length; return `<tr><td>${G.CLUBS[c].n}</td><td>${Math.round(e.carry)}m</td><td>±${(G.CLUBS[c].c * .038 * e.spread).toFixed(0)}m</td><td>${off}</td><td>${pr}</td><td>${e.nIndoor}</td><td>${e.recency}</td></tr>`; }).join('');
   const holes = Object.keys(st.book.holes).sort().map(id => { const hb = st.book.holes[id], h = G.HOLES[id]; const avg = hb.notes.length ? (hb.notes.reduce((a, n) => a + n.strokes, 0) / hb.notes.length).toFixed(2) : '–'; return `<tr><td>${G.loopOf(h.loop).name} ${h.num}</td><td>${h.par}</td><td>${hb.notes.length}</td><td>${avg}</td><td>${hb.revealed ? ['좋음', '보통', '나쁨'][h.dr[0]] + ' / 그린 ' + ['좋음', '보통', '나쁨'][h.dr[1]] : '미확인'}</td><td>${hb.revealed ? (h.sh[0] || h.sh[1] ? '있음' : '없음') : '미확인'}</td></tr>`; }).join('');
   overlay(`<p class="k">YARDAGE BOOK</p><h1>야디지북</h1><p class="muted">캐리는 정타만의 거리가 아닙니다. 기록된 미스샷도 거리 추정과 클럽 추천에 반영됩니다. 같은 조건에서 같은 선택을 하면 샷 결과는 달라지지 않습니다.</p>
-  <h2>클럽 (평지·무풍)</h2><div class="tw"><table><tr><th>클럽</th><th>캐리</th><th>범위</th><th>공식</th><th>연습</th><th>실내</th><th>최신성</th></tr>${rows}</table></div>
+  <h2 id="book-clubs">클럽 (평지·무풍)</h2><div class="tw" role="region" aria-labelledby="book-clubs" tabindex="0"><table><tr><th>클럽</th><th>캐리</th><th>범위</th><th>공식</th><th>연습</th><th>실내</th><th>최신성</th></tr>${rows}</table></div>
   <h2>코스</h2><div class="tw"><table><tr><th>홀</th><th>파</th><th>기록</th><th>평균</th><th>배수</th><th>그늘</th></tr>${holes || '<tr><td colspan=6>아직 없음</td></tr>'}</table></div>`);
 }
 function openBoard() {
@@ -5281,11 +5355,12 @@ function openBoard() {
   if (st.history.length) html += `<h2>지난 시즌</h2><table><tr><th>시즌</th><th>순위</th><th>포인트</th><th>우승</th><th>라이벌</th></tr>${st.history.map(h => { const me = h.standings.find(r => r.id === 'P'); return `<tr><td>${h.season}</td><td>${me.rank}</td><td>${Math.round(me.points)}</td><td>${me.wins}</td><td>${h.h2h.w}-${h.h2h.l}-${h.h2h.t}</td></tr>`; }).join('')}</table>`;
   overlay(`<p class="k">LEADERBOARD</p><h1>순위</h1>${html}`);
 }
-function enterPracticeCourse(key) {
+function enterPracticeCourse(key,look) {
   if (!G.VISITS[key]) return;
+  clearTimeout(advanceTimer); busy = false;
   document.querySelectorAll('.overlay').forEach(o=>o.remove());
   const career=loadSave().st || st;
-  visit=G.VISITS[key];st=G.newVisit(key);if(career)G.selectPlayer(st,G.playerAppearance(career).id);sel=lastOut=previousResult=null;feed=[];preloadCast();render();
+  visit=G.VISITS[key];st=G.newVisit(key);if(look || career)G.selectPlayer(st,look || G.playerAppearance(career).id);sel=lastOut=previousResult=null;feed=[];preloadCast();render();
 }
 function openSettings() {
   const o = overlay(`<p class="k">SETTINGS</p><h1>설정</h1><label class="field"><span>임시 라운드 · 구장과 코스 선택</span><select id="visit-route"><optgroup label="화성 리베라CC"><option value="lake">리베라CC · Lake → Valley</option><option value="pine">리베라CC · Pinehill → Cherryhill</option></optgroup><optgroup label="고양 서울·한양CC"><option value="old">서울·한양CC · OLD</option><option value="new">서울·한양CC · NEW</option></optgroup></select></label><p class="muted">게임용 가상 18홀입니다. 방문 종료 시 기존 투어로 돌아갑니다.</p><button id="enter-visit">임시 라운드 시작</button><label class="field"><span>선수 외형 · 능력 변화 없음</span><select id="active-player">${playerOptions(G.playerAppearance(st).id)}</select></label><label class="opt-row"><input type="checkbox" id="rm" ${prefs.reduced ? 'checked' : ''}><span><b>움직임 줄이기</b><small>카메라·리플레이 생략, 결과 동일</small></span></label><label class="opt-row"><input type="checkbox" id="mc" ${prefs.macro !== false ? 'checked' : ''}><span><b>스윙 뒤 임팩트 근접 화면</b><small>끄면 스윙 → 탄도로 바로</small></span></label><p class="muted">저장 ${G.SAVE_KEY} · v${G.SAVE_VERSION} · 시드 ${esc(st.seed)}</p>`);
