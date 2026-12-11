@@ -597,7 +597,12 @@ let COURSE = COURSE_LATEST;
 LOOPS2.forEach(l => l.holes.forEach((s, i) => { const h = buildHole(l, i, s); h.course = 2; HOLES[h.id] = h; }));
 LOOPS2.forEach(l => l.holes.forEach((s, i) => buildGreen2(HOLES[l.id + (i + 1)], s.gk)));
 // 방문 코스는 선택할 때만 만든다. 공식 코스의 홀 ID·배정·난수에는 관여하지 않는다.
+const PC_WHITE={"Pine": [[4, 329], [5, 506], [3, 169], [4, 349], [5, 510], [3, 147], [5, 471], [3, 144], [4, 373]], "Creek": [[4, 346], [4, 358], [3, 139], [5, 448], [3, 164], [4, 307], [5, 470], [4, 350], [4, 336]], "Valley": [[4, 378], [5, 530], [3, 148], [4, 393], [5, 503], [4, 340], [3, 121], [4, 387], [4, 342]]};
 const VISITS = {
+  pc1: {venue:'파인크리크CC',city:'안성',names:['파인','크리크'],pc:['Pine','Creek'],style:'park'},
+  pc2: {venue:'파인크리크CC',city:'안성',names:['크리크','밸리'],pc:['Creek','Valley'],style:'park'},
+  pc3: {venue:'파인크리크CC',city:'안성',names:['밸리','파인'],pc:['Valley','Pine'],style:'park'},
+
   lake: {venue:'리베라CC', city:'화성', names:['Lake','Valley'], style:'lake'},
   pine: {venue:'리베라CC', city:'화성', names:['Pinehill','Cherryhill'], style:'lake'},
   old: {venue:'서울·한양CC', city:'고양', names:['OLD 전반','OLD 후반'], style:'park'},
@@ -605,7 +610,7 @@ const VISITS = {
 };
 function visitLoops(key){
   const v=VISITS[key], lake=v.style==='lake';
-  return v.names.map((name,n)=>{const loop={id:key+'-'+n+'-',name,note:'게임 재구성',holes:[]};
+  return v.names.map((name,n)=>{const loop={id:v.pc?'pc-'+v.pc[n]+'-':key+'-'+n+'-',name,note:'게임 재구성',holes:[]};
     for(let i=0;i<9;i++){
       const r=rng(loop.id+i), par=[4,3,5,4,4,3,4,5,4][(i+n*2)%9];
       const len=Math.round(({3:142,4:330,5:455})[par]+r()*64), side=(i+n)%2?-1:1;
@@ -620,7 +625,18 @@ function visitLoops(key){
       if(key==='lake' && n===1 && par===3)s.wt.push([-25,len*.50,29,len*.54,8]);
       if(key==='new')s.md.push([turn+10,y+20,4.2,36]);
       if(key==='pine'){s.tr.push([turn-side*23,y-12,4]);s.wt[0][4]=9;}
-      loop.holes.push(s);const h=buildHole(loop,i,s);h.course=2;h.visit=v.style;HOLES[h.id]=h;buildGreen2(h,GREEN_KINDS[(i+n)%5]);
+      if(v.pc){
+        const c=v.pc[n],[p,yd]=PC_WHITE[c][i],len=yd*.9144;
+        const dog=({Pine:[0,0,0,0,-1,0,-1,0,0],Creek:[0,0,0,0,0,1,0,0,0],Valley:[0,-1,0,0,-1,1,0,1,0]})[c][i];
+        const dx=dog*len*.22, dy=Math.sqrt((len*.5)**2-dx**2), gy=len*.5+dy;
+        Object.assign(s,{par:p,p:[[0,0],[0,len*.5],[dx,gy]],bk:[[dx+17,gy-9,6]],md:[],tr:[],wt:[],g:c==='Valley'&&i===2?[13,18.5]:[14,13]});
+        if(c==='Pine'&&i===7)s.wt=[[-9,len*.25,5,len*.68,len*.18]];
+        if(c==='Creek'&&i===3)s.wt=[[-32,gy-50,27,gy-40,12]];
+        if(c==='Pine'&&i===1)s.bk.push([0,len*.49,14]);
+        if(c==='Creek'&&i===4)s.wt=[[20,gy-74,24,gy-8,10]];
+        if(c==='Valley'&&i===1)s.bk.push([-23,len*.46,7],[22,len*.5,8]);
+      }
+      loop.holes.push(s);const h=buildHole(loop,i,s);h.course=2;h.visit=v.style;HOLES[h.id]=h;buildGreen2(h,GREEN_KINDS[(i+(v.pc?Object.keys(PC_WHITE).indexOf(v.pc[n]):n))%5]);
     }return loop;});
 }
 function newVisit(key){if(!Object.hasOwn(VISITS,key))throw Error('방문 코스 없음');
@@ -2606,6 +2622,7 @@ function titleScreen() {
   <p>원하는 18홀을 선택하세요. 파·거리·배치는 게임 재구성이며, 방문 기록은 커리어에 저장되지 않습니다.</p>
   <label class="field"><span>방문·새 커리어 선수 외형 · 시작 능력 동일</span><select id="player-look">${playerOptions(s.st ? G.playerAppearance(s.st).id : undefined)}</select></label>
   <div><b>화성 · 리베라CC</b><small>물가에서 돌아가는 길</small><button data-visit="lake">Lake → Valley</button><button data-visit="pine">Pinehill → Cherryhill</button></div>
+  <div><b>안성 · 파인크리크CC</b><small>화이트티 기준 · 가상 지형</small><button data-visit="pc1">파인 → 크리크</button><button data-visit="pc2">크리크 → 밸리</button><button data-visit="pc3">밸리 → 파인</button></div>
   <div><b>고양 · 서울·한양CC</b><small>완만한 구릉과 포대 그린</small><button data-visit="old">OLD 코스</button><button data-visit="new">NEW 코스</button></div></section>
   ${unsavedCareer ? '<div class="warnbox" role="alert">저장 실패 · 이 탭에서만 이어갈 수 있습니다. 새로고침하면 최근 진행을 잃습니다.</div>' : ''}${cont}${s.st ? '<details class="card fold newc"><summary>다른 선수로 새로 시작</summary>' : '<div class="card newc"><p class="k">NEW CAREER</p><h2 class="h">새 커리어</h2>'}
   <label class="field"><span>선수 이름</span><input type="text" id="pname" maxlength="10" value="한결" autocomplete="off"></label>
@@ -5098,7 +5115,8 @@ function playCamera(res, ctx, done, o = {}) {
       const u=f*.90,[gx,gy,lift,k]=screen(u),z=lens==='sand'?1.68-.45*smooth(f):lens==='approach'?1+.32*smooth(f):lens==='chip'?1.34+.20*smooth(f):1.10+.12*smooth(f);
       x.setTransform(z,0,0,z,clamp(W*.53-z*gx,W*(1-z),0),clamp(H*.55-z*(gy-lift*.5),H*(1-z),0));x.drawImage(flightDepth.cv,0,0);
       const [fx,fy,kp]=flightDepth.p(...toPx(v,...pin));drawPin(x,fx,fy,Q*kp,false);
-      for(let i=1;i<=16;i++){const ta=Math.max(0,u-.24*(17-i)/16),tb=Math.max(0,u-.24*(16-i)/16),a=screen(ta),b=screen(tb);x.beginPath();x.moveTo(a[0],a[1]-a[2]);x.lineTo(b[0],b[1]-b[2]);x.strokeStyle=`rgba(255,245,208,${.05+.59*i/16})`;x.lineWidth=Q*(.65+.8*i/16);x.stroke();}
+      const span=o.trail?.span??.24, alpha=o.trail?.alpha??.59, tip=Math.max(0,u-(o.trail?.span ? .008 : 0));
+      for(let i=1;i<=16;i++){const ta=Math.max(0,tip-span*(17-i)/16),tb=Math.max(0,tip-span*(16-i)/16),a=screen(ta),b=screen(tb);x.beginPath();x.moveTo(a[0],a[1]-a[2]);x.lineTo(b[0],b[1]-b[2]);x.strokeStyle=`rgba(255,245,208,${.05+alpha*i/16})`;x.lineWidth=Q*(.65+.8*i/16);x.stroke();}
       const r=Q*clamp(2.8*k,1.9,3.4);x.fillStyle=`rgba(16,28,20,${.35/(1+lift/(12*Q))})`;x.beginPath();x.ellipse(gx+.15*lift,gy+r*.55,r*1.25,r*.52,0,0,7);x.fill();ball(x,gx,gy-lift,r,false);
       camLabel(x,'탄도 · '+Math.round(carry*u)+'m');
     },
@@ -5176,13 +5194,22 @@ function replayInfo(m, entry, res, ctx, holeNo, stroke) {
     data: putt ? `${m1(dist)}m 퍼트 → ${end}` : d.kind === 'unplayable' ? end : `캐리 ${Math.round(res.carry)}m · 런 ${res.run.toFixed(1)}m → ${end}`,
     cap1: `${m.why} — 핀까지 ${m1(dist)}m${tilt ? ' · ' + tilt : ''}` };
 }
+// Follow the recorded ball: land already includes the bounce and run for non-putts.
+function highlightCameraPlan(kind, carry) {
+  if (kind === 'putt') return { segs: ['impact', 'roll'], slow: { impact: 1.15, roll: 1 } };
+  if (kind === 'unplayable') return { segs: ['drop'], slow: {} };
+  const t = Math.max(0, Math.min(1, ((Number.isFinite(carry) ? carry : 0) - 12) / 148));
+  const w = t*t*(3-2*t);
+  return { segs: ['impact', 'flight', 'land'], slow: { impact: 1.15+.20*w, flight: .65+.15*w, land: 1.15-.10*w },
+    trail: { span: .11+.13*w, alpha: .38+.21*w } };
+}
 function playReplay(info, res, ctx, camO, done) {
   const box = $('#mapbox'); if (!box || skipFx || prefs.reduced) return done();
   const el = document.createElement('div'); el.id = 'replay'; el.className = 'bcast'; el.setAttribute('role', 'img'); el.setAttribute('aria-label', '하이라이트 리플레이: ' + info.cap1 + ' · ' + info.data);
   el.innerHTML = `<div class="bwipe"></div><div class="bbug"><i></i>REPLAY</div><div class="bl3"><span class="bwhy">${esc(info.why)}</span><b>${esc(info.head)}</b><span class="bdat">${esc(info.data)}</span></div>`;
   box.appendChild(el);
   playCamera(res, ctx, () => { el.classList.add('out'); setTimeout(() => { el.remove(); done(); }, skipFx ? 0 : 160); },
-    Object.assign({}, camO, { replay: true, segs: res.kind === 'putt' ? ['impact', 'roll'] : ['impact', 'land'], slow: { impact: 2.1, land: 1.35, roll: 1.25 } }));
+    Object.assign({}, camO, highlightCameraPlan(info.kind, res.carry), { replay: true }));
 }
 
 /* ───────── 입력 ───────── */
@@ -5363,7 +5390,7 @@ function enterPracticeCourse(key,look) {
   visit=G.VISITS[key];st=G.newVisit(key);if(look || career)G.selectPlayer(st,look || G.playerAppearance(career).id);sel=lastOut=previousResult=null;feed=[];preloadCast();render();
 }
 function openSettings() {
-  const o = overlay(`<p class="k">SETTINGS</p><h1>설정</h1><label class="field"><span>임시 라운드 · 구장과 코스 선택</span><select id="visit-route"><optgroup label="화성 리베라CC"><option value="lake">리베라CC · Lake → Valley</option><option value="pine">리베라CC · Pinehill → Cherryhill</option></optgroup><optgroup label="고양 서울·한양CC"><option value="old">서울·한양CC · OLD</option><option value="new">서울·한양CC · NEW</option></optgroup></select></label><p class="muted">게임용 가상 18홀입니다. 방문 종료 시 기존 투어로 돌아갑니다.</p><button id="enter-visit">임시 라운드 시작</button><label class="field"><span>선수 외형 · 능력 변화 없음</span><select id="active-player">${playerOptions(G.playerAppearance(st).id)}</select></label><label class="opt-row"><input type="checkbox" id="rm" ${prefs.reduced ? 'checked' : ''}><span><b>움직임 줄이기</b><small>카메라·리플레이 생략, 결과 동일</small></span></label><label class="opt-row"><input type="checkbox" id="mc" ${prefs.macro !== false ? 'checked' : ''}><span><b>스윙 뒤 임팩트 근접 화면</b><small>끄면 스윙 → 탄도로 바로</small></span></label><p class="muted">저장 ${G.SAVE_KEY} · v${G.SAVE_VERSION} · 시드 ${esc(st.seed)}</p>`);
+  const o = overlay(`<p class="k">SETTINGS</p><h1>설정</h1><label class="field"><span>임시 라운드 · 구장과 코스 선택</span><select id="visit-route"><optgroup label="안성 파인크리크CC · 화이트티 가상 코스"><option value="pc1">파인 → 크리크</option><option value="pc2">크리크 → 밸리</option><option value="pc3">밸리 → 파인</option></optgroup><optgroup label="화성 리베라CC"><option value="lake">리베라CC · Lake → Valley</option><option value="pine">리베라CC · Pinehill → Cherryhill</option></optgroup><optgroup label="고양 서울·한양CC"><option value="old">서울·한양CC · OLD</option><option value="new">서울·한양CC · NEW</option></optgroup></select></label><p class="muted">게임용 가상 18홀입니다. 방문 종료 시 기존 투어로 돌아갑니다.</p><button id="enter-visit">임시 라운드 시작</button><label class="field"><span>선수 외형 · 능력 변화 없음</span><select id="active-player">${playerOptions(G.playerAppearance(st).id)}</select></label><label class="opt-row"><input type="checkbox" id="rm" ${prefs.reduced ? 'checked' : ''}><span><b>움직임 줄이기</b><small>카메라·리플레이 생략, 결과 동일</small></span></label><label class="opt-row"><input type="checkbox" id="mc" ${prefs.macro !== false ? 'checked' : ''}><span><b>스윙 뒤 임팩트 근접 화면</b><small>끄면 스윙 → 탄도로 바로</small></span></label><p class="muted">저장 ${G.SAVE_KEY} · v${G.SAVE_VERSION} · 시드 ${esc(st.seed)}</p>`);
   o.querySelector('#enter-visit').onclick=()=>enterPracticeCourse(o.querySelector('#visit-route').value);
   o.querySelector('#active-player').onchange=e=>{G.selectPlayer(st,e.target.value);preloadCast();save();};
   o.querySelector('#rm').onchange = e => { prefs.reduced = e.target.checked; savePrefs(); };
