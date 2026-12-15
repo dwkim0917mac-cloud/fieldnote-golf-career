@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-src https://www.instagram.com; media-src blob:; connect-src 'none'">
 <title>가람산 투어 캐디 LIVE — 실사 중계 변형</title>
 <style>
 /* ── 한 벌의 화면 체계: 남색 판 + 파랑 조작 + 노랑 핵심 숫자. 빨강은 위험·경고에만.
@@ -442,6 +442,14 @@ html:has(dialog.overlay[open]){overflow:hidden}
 .overlay .card{flex-shrink:0;max-width:min(860px,100%);overflow-wrap:anywhere}
 .overlay.menu .card{max-width:min(440px,100%)}
 
+.kickoff>div,.duel>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kickoff button{min-height:54px;font-size:16px;margin:0}.kickoff button:only-child{grid-column:span 2}
+.kickoff p,.kickoff b{font-size:13px;line-height:1.6}.kickoff p{margin:10px 0 3px}
+.title .hero{padding-top:20px}.title .hero .ridge{height:52px;margin-top:8px}
+.lesson,.duel,.lastlie{font-size:13px;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+.lesson,.duel>div>div{background:#19365a;color:#eef6ff;border-radius:8px;padding:7px 9px}
+.lesson b,.duel b{color:#94e6de}.lastlie{font-size:12px;color:#c6dafa}.duel>div{margin:4px 0}.duel button{width:100%;min-height:44px}
+body.playing .dock .duel button{background:#126560;color:white;border-color:#5bccb9}
 </style></head><body>
 <div id="app"><noscript>이 게임은 자바스크립트가 필요합니다. 파일을 저장한 뒤 웹브라우저로 여세요.</noscript></div>
 <script id="engine">
@@ -2723,7 +2731,7 @@ window.JointCast=(()=>{
    for(let n=0;n<22;n++)out[n]+=a[n<4?n:k+n-4]*w/6;});
   return out;
  }
- function solve(f,set,ball,id='han',pt=0){
+ function solve(f,set,ball,id='han',pt=0,reel=false){
   // Reach the same hold on the same clock, with zero velocity and acceleration.
   const u=Math.max(0,(f-71)/4);
   const bodyF=f+4*u**3*(4-7*u+3*u*u);
@@ -2841,6 +2849,33 @@ window.JointCast=(()=>{
    const elbow=add(add(base,n,along),unit(reject(guide.slice(9),n)),Math.sqrt(Math.max(0,99*99-along*along)));
    const trailDir=mix(unit(guide.slice(6,9)),unit(sub(elbow,trail)),.62*t);
    guide=[...offset,...guide.slice(3,6),...trailDir,...guide.slice(9)];
+  }
+  // Face-on green sequence: tuck hands over trail shoulder, retain hinge
+  // to thigh height, extend low, then wrap through depth behind the head.
+  // Offsets after arc/PT; keep both contact and its neighbours untouched.
+  if(reel && f>9 && (f<47 || f>49)){
+   const ramp=(a,b)=>ease(Math.max(0,Math.min(1,(f-a)/(b-a))));
+   const top=ramp(9,28)*(1-ramp(28,42)),drop=ramp(28,39)*(1-ramp(39,45)),
+     thigh=ramp(42,45)*(1-ramp(45,47)),low=ramp(49,53)*(1-ramp(53,59)),
+     finish=ramp(57,73);
+   const angle=rad*(-28*top-13*drop-9*thigh+12*low);
+   const [ax,ay,az]=axis;
+   axis=[ax*cos(angle)-ay*sin(angle),ax*sin(angle)+ay*cos(angle),az];
+   if(f>57){
+    // Continue the turn through a foreshortened shaft, not a screen flip.
+    const wrap=ramp(57,70),a=(-148+112*wrap)*rad;
+    const dir=unit([cos(a),-.96*(1-wrap)-.16, sin(a)]);
+    axis=unit(mix(axis,dir,ramp(57,64)));
+   }
+   grip=add(grip,[46*top+12*drop+15*thigh-9*low-38*finish,
+                  21*top+13*drop+7*thigh+23*low+36*finish,0]);
+   // Project the shared handle into both arm reach spheres, retaining
+   // wrist guides and the exact club length for each set.
+   for(let pass=0;pass<6;pass++)for(const s of [1,-1]){
+    const i=s>0?0:6,w=add(add(grip,axis,-s*10),unit(guide.slice(i,i+3)),23);
+    const v=sub(w,p['shoulder'+s]);
+    if(len(v)>183.98)grip=add(grip,unit(v),183.98-len(v));
+   }
   }
   p.grip=grip;link('club','grip',axis,L);
   for(const s of [1,-1]){
@@ -3155,6 +3190,51 @@ window.JointCast=(()=>{
  }
  return {solve,render};
 })();
+const SWING_TIMES={"wood":{"1230":28,"1231":28.5,"1232":29,"1233":29.5,"1234":29.75,"1235":30,"1236":30.25,"1237":30.5,"1238":30.75,"1239":31,"1240":31.25,"1241":31.75,"1242":32.25,"1243":33,"1244":33.5,"1245":34,"1246":34.5,"1247":35,"1248":35.5,"1249":36,"1250":36.5,"1251":37,"1252":37.5,"1253":37.75,"1254":38.25,"1255":38.75,"1256":39,"1257":39.5,"1258":39.75,"1259":40.25,"1260":40.5,"1261":40.75,"1262":41,"1263":41.25,"1264":41.5,"1265":41.75,"1266":42.25,"1267":42.25,"1268":42.5,"1269":42.5,"1270":42.5,"1271":43,"1272":43.5,"1273":43.5,"1274":43.75,"1275":44,"1276":44.25,"1277":44.75,"1278":45,"1279":45,"1280":45,"1281":45,"1282":45,"1283":45,"1284":45,"1285":45,"1286":45,"1287":45,"1288":45,"1289":45,"1290":45,"1291":45,"1292":45,"1293":45,"1294":45,"1295":45,"1296":45,"1297":45,"1298":45,"1299":45,"1300":45,"1301":45,"1302":45,"1303":45,"1304":45,"1305":45,"1306":45,"1307":45,"1308":45,"1309":45,"1310":45,"1311":45,"1312":45,"1313":45,"1314":45,"1315":45,"1316":45,"1317":45,"1318":45,"1319":45,"1320":45,"1321":45,"1322":45,"1323":45,"1324":45,"1325":45,"1326":45,"1327":45,"1328":45,"1329":45,"1330":45,"1331":45,"1332":45,"1333":45,"1334":45.5,"1335":46,"1336":46.25,"1337":46.25,"1338":46.25,"1339":46.75,"1340":46.75,"1341":47.5,"1342":47.5,"1343":47.5,"1344":47.75,"1345":48,"1346":48.5,"1347":48.5,"1348":48.75,"1349":48.75,"1350":48.75,"1351":49,"1352":49,"1353":49.25,"1354":49.5,"1355":49.5,"1356":50,"1357":50.25,"1358":50.5,"1359":50.5,"1360":51,"1361":51.25,"1362":51.5,"1363":51.75,"1364":51.75,"1365":52,"1366":52.25,"1367":52.75,"1368":52.75,"1369":52.75,"1370":52.75,"1371":52.75,"1372":52.75,"1373":53,"1374":53,"1375":53,"1376":53,"1377":53.25,"1378":53.25,"1379":53.25,"1380":53.25,"1381":53.25,"1382":53.5,"1383":53.5,"1384":53.5,"1385":53.5,"1386":53.5,"1387":53.75,"1388":53.75,"1389":53.75,"1390":53.75,"1391":54,"1392":54.25,"1393":54.25,"1394":54.25,"1395":54.25,"1396":54.5,"1397":55,"1398":56,"1412":49,"1413":50.25,"1414":51.75,"1415":53,"1416":54.25,"1417":55.75,"1418":57.25,"1419":58.5,"1420":60,"1421":61.25,"1422":62.25,"1423":62.75,"1424":63.25,"1425":63.75,"1426":64.25,"1427":64.75,"1428":65.25,"1429":65.75,"1430":66,"1431":66.5,"1432":67,"1433":67.5,"1434":68,"1435":68.5,"1436":69,"1437":69.5,"1438":70,"1439":70.5,"1440":71,"1441":71.5,"1442":72,"1443":72.5,"1444":72.75,"1445":73,"1446":73.25,"1447":73.5,"1448":73.75,"1449":74,"1450":74.25,"1451":74.5,"1452":74.75,"1453":75,"1454":75,"1455":75},"iron":{"1230":28,"1231":28.5,"1232":29,"1233":29.5,"1234":29.75,"1235":30,"1236":30.25,"1237":30.5,"1238":30.75,"1239":31,"1240":31.25,"1241":31.75,"1242":32.25,"1243":33,"1244":33.5,"1245":34,"1246":34.5,"1247":35,"1248":35.5,"1249":36,"1250":36.5,"1251":37,"1252":37.5,"1253":37.75,"1254":38.25,"1255":38.75,"1256":39,"1257":39.5,"1258":39.75,"1259":40.25,"1260":40.5,"1261":40.75,"1262":41,"1263":41.25,"1264":41.5,"1265":41.75,"1266":42.25,"1267":42.25,"1268":42.5,"1269":42.5,"1270":43,"1271":43,"1272":43.5,"1273":43.5,"1274":43.75,"1275":44,"1276":44.25,"1277":44.75,"1278":45,"1279":45,"1280":45,"1281":45,"1282":45,"1283":45,"1284":45,"1285":45,"1286":45,"1287":45,"1288":45,"1289":45,"1290":45,"1291":45,"1292":45,"1293":45,"1294":45,"1295":45,"1296":45,"1297":45,"1298":45,"1299":45,"1300":45,"1301":45,"1302":45,"1303":45,"1304":45,"1305":45,"1306":45,"1307":45,"1308":45,"1309":45,"1310":45,"1311":45,"1312":45,"1313":45,"1314":45,"1315":45,"1316":45,"1317":45,"1318":45,"1319":45,"1320":45,"1321":45,"1322":45,"1323":45,"1324":45,"1325":45,"1326":45,"1327":45,"1328":45,"1329":45,"1330":45,"1331":45,"1332":45,"1333":45,"1334":45.5,"1335":46,"1336":46.25,"1337":46.25,"1338":46.25,"1339":46.75,"1340":46.75,"1341":47.5,"1342":47.5,"1343":47.5,"1344":47.75,"1345":48,"1346":48.5,"1347":48.5,"1348":48.75,"1349":48.75,"1350":48.75,"1351":49,"1352":49,"1353":49.25,"1354":49.5,"1355":49.5,"1356":50,"1357":50,"1358":50.5,"1359":50.5,"1360":51,"1361":51.25,"1362":51.5,"1363":51.75,"1364":51.75,"1365":52,"1366":52.25,"1367":52.75,"1368":52.75,"1369":52.75,"1370":52.75,"1371":52.75,"1372":52.75,"1373":53,"1374":53,"1375":53,"1376":53,"1377":53.25,"1378":53.25,"1379":53.25,"1380":53.25,"1381":53.25,"1382":53.5,"1383":53.5,"1384":53.5,"1385":53.5,"1386":53.5,"1387":53.75,"1388":53.75,"1389":53.75,"1390":53.75,"1391":54,"1392":54.25,"1393":54.25,"1394":54.25,"1395":54.25,"1396":54.5,"1397":55,"1398":56,"1412":49,"1413":50.25,"1414":51.75,"1415":53,"1416":54.25,"1417":55.75,"1418":57.25,"1419":58.5,"1420":60,"1421":61.25,"1422":62.25,"1423":62.75,"1424":63.25,"1425":63.75,"1426":64.25,"1427":64.75,"1428":65.25,"1429":65.75,"1430":66,"1431":66.5,"1432":67,"1433":67.5,"1434":68,"1435":68.5,"1436":69,"1437":69.5,"1438":70,"1439":70.5,"1440":71,"1441":71.5,"1442":72,"1443":72.5,"1444":72.75,"1445":73,"1446":73.25,"1447":73.5,"1448":73.75,"1449":74,"1450":74.25,"1451":74.5,"1452":74.75,"1453":75,"1454":75,"1455":75}};
+function openSwingView(club,actor,pt){
+ const kind=club==='D'?'wood':'iron',sync=SWING_TIMES[kind],base='https://www.instagram.com/reel/Dg8lqx5vICo/';
+ const box=document.createElement('dialog');box.id='swingView';box.setAttribute('aria-label','원본 스윙 보기');
+ box.innerHTML=`<style>
+ #swingView{background:#102a30;color:#f4f7ee;width:min(94vw,510px);max-height:93dvh;margin:auto;padding:12px;box-sizing:border-box;border:1px solid #527974;border-radius:18px;font:14px/1.5 system-ui;overflow:auto;overscroll-behavior:contain}
+ #swingView::backdrop{background:#031518d9}#swingView header{position:sticky;top:-12px;display:flex;align-items:center;justify-content:space-between;background:#102a30;padding:6px 0;z-index:1}
+ #swingView button,#swingView label{display:inline-block;background:#d5f6b8;color:#102a30;border:0;border-radius:9px;flex:none;padding:9px;margin:4px 0;font:bold 13px system-ui;cursor:pointer}
+ #swingView a{color:#b6e8ff;display:block;padding:10px 0}#swingView small{display:block;color:#c2d8d6;font-size:12px}#swingView iframe{width:100%;height:min(58dvh,620px);border:0;background:white}
+ #swingView video{width:100%;max-height:34dvh;background:black}#swingView canvas{display:block;margin:auto;max-height:25dvh;max-width:100%;background:linear-gradient(#badada 88%,#99bc81 88%);border-radius:10px}#swingView [hidden]{display:none!important}#swingView input{max-width:100%}
+ </style><header><b>원본 스윙 보기</b><button id="backGame">닫기 · 게임 복귀</button></header>
+ 원본 · 아이언 시범 영상 / 게임 · ${kind==='wood'?'드라이버 응용':club+' 일러스트'}
+ <small>Instagram · @underdoc_golf · 원본도 인체 모형으로 표현된 영상입니다.</small>
+ <button id="loadIG">Instagram 공식 플레이어 열기</button>
+ <div id="player"></div><small>로그인이나 삽입 제한으로 재생되지 않으면 아래 링크를 이용하세요.</small>
+ <a href="${base}" target="_blank" rel="noopener noreferrer">Instagram에서 원본 보기 ↗</a>
+ <hr><b>내 영상 · 기기 안에서만 재생</b><small>업로드·저장 없음. 직접 보유한 파일을 선택하세요.</small>
+ <input aria-label="내 영상 선택" type="file" accept="video/*"><div role="status"></div>
+ <section hidden><video controls playsinline preload="metadata"></video>
+ <div id="tools" hidden><button id="green">초록 구간 비교</button> <button id="finish" aria-pressed="false">피니시 반복 켜기</button>
+ <small>같은 편집본(49.7초) 전용 · 30fps / 게임 동작 동기화</small></div></section>
+ <canvas width="960" height="780"></canvas><small id="phase"></small>
+ <input aria-label="게임 동작 탐색" type="range" min="1230" max="1455" value="1230" style="width:100%">`;
+ document.body.append(box);const el=s=>box.querySelector(s),v=el('video'),slot=el('#player'),msg=el('[role=status]'),slider=el('[type=range]'),loopBtn=el('#finish'),tools=el('#tools');
+ let url='',loop=false,raf=0,last=-1;
+ function draw(f){if(last===f)return;last=f;slider.value=f;const n=sync[f],ctx=el('canvas').getContext('2d');ctx.clearRect(0,0,960,780);
+ el('#phase').textContent=n==null?'비교 제외 · 편집 전환 또는 범위 밖':`게임 ${club} · 원본 ${(f/30).toFixed(2)}초 ↔ F${n}`;
+ if(n!=null){const rig=JointCast.solve(n,kind,[439.5,721.5],actor.id,pt,true);ctx.drawImage(JointCast.render(rig,actor),0,0);if(n<=48){ctx.fillStyle='white';ctx.beginPath();ctx.arc(439.5,721.5,5,0,7);ctx.fill()}}}
+ function repeat(on){loop=on;loopBtn.textContent='피니시 반복 '+(on?'끄기':'켜기');loopBtn.setAttribute('aria-pressed',String(on))}
+ function clear(){cancelAnimationFrame(raf);repeat(false);v.pause();v.removeAttribute('src');v.load();if(url)URL.revokeObjectURL(url);url='';el('section').hidden=tools.hidden=true;msg.textContent='';draw(1230)}
+ function online(){if(!navigator.onLine){slot.replaceChildren();slot.textContent='오프라인 · 내 영상으로 비교할 수 있습니다.'}}
+ el('#loadIG').onclick=()=>{clear();el('[type=file]').value='';if(!navigator.onLine)return online();const frame=document.createElement('iframe');frame.title='Instagram 공식 플레이어';frame.allow='fullscreen; autoplay \'none\'';frame.referrerPolicy='strict-origin-when-cross-origin';frame.src=base+'embed/';slot.replaceChildren(frame)};
+ function start(f){v.currentTime=f/30;v.play().catch(()=>{if(url)msg.textContent='영상의 재생 버튼을 눌러 주세요.'})}
+ function follow(){if(!url||tools.hidden)return;if(loop&&!v.seeking&&(v.currentTime>=1456/30||v.currentTime<1412/30-.01))v.currentTime=1412/30;draw(Math.floor(v.currentTime*30+.001))}
+ function tick(){follow();if(!v.paused)raf=requestAnimationFrame(tick)}
+ v.onplay=()=>{cancelAnimationFrame(raf);tick()};v.onseeked=v.ontimeupdate=follow;
+ v.onloadedmetadata=()=>{tools.hidden=Math.abs(v.duration-49.7)>.15;if(!tools.hidden){v.currentTime=41;box.scrollTop=box.scrollHeight;}else msg.textContent='편집 길이가 달라 동기 비교 없이 재생합니다.'};
+ v.onerror=()=>{if(url){clear();msg.textContent='파일을 열 수 없습니다. 권한 또는 영상 형식을 확인하세요.'}};
+ el('[type=file]').onchange=e=>{const file=e.target.files[0];if(!file)return;slot.replaceChildren();clear();url=URL.createObjectURL(file);v.src=url;el('section').hidden=false;v.scrollIntoView({block:"center"})};
+ el('#green').onclick=()=>{repeat(false);start(1230)};loopBtn.onclick=()=>{repeat(!loop);if(loop)start(1412)};
+ slider.oninput=()=>{repeat(false);v.pause();if(!tools.hidden)v.currentTime=+slider.value/30;draw(+slider.value)};
+ el('#backGame').onclick=()=>box.close();window.addEventListener('offline',online);const exit=()=>box.close();window.addEventListener('pagehide',exit);
+ box.onclose=()=>{window.removeEventListener('offline',online);window.removeEventListener('pagehide',exit);slot.replaceChildren();clear();box.remove()};box.showModal();draw(1230);
+}
+
 /* 가람산 골프 커리어 — 화면. 계산은 전부 GC(엔진)가 한다. 이 파일은 표시와 입력만 맡는다. */
 (function () {
 'use strict';
@@ -3194,7 +3274,7 @@ function loadSave() {
   if (unsavedCareer) return { st: unsavedCareer };
   let s;
   try { s = localStorage.getItem(G.SAVE_KEY); saveBase = s; } catch (e) { return { blocked: true }; }
-  if (!s) return { none: true };
+  if (s===null) return { none: true };
   try { return { st: G.deserialize(s) }; } catch (e) { return { err: e.message }; }
 }
 function savePrefs() { try { localStorage.setItem(G.SAVE_KEY + '-prefs', JSON.stringify(prefs)); } catch (e) { } }
@@ -3222,7 +3302,7 @@ function render() {
     app.innerHTML=`<main class="card">${holeCard(G.curRound(st))}<button class="primary" data-act="resumeHole" id="next">${st.phase==='roundEnd'?'라운드 결과':'다음 홀'}</button><button data-act="title">타이틀</button></main>`;
     bindCommon();return;
   }
-  if(visit && st.phase!=='playing') { const R=G.curRound(st);app.innerHTML=`<main class="card"><p class="k">연습 종료</p><h2>${visit.venue} · ${visit.scenario ? (visit.scenario.hi+1)+'번 홀 · '+G.LIE_NAME[visit.scenario.lie] : R.holes.length+'홀'}</h2><p>${R.holes.reduce((n,h)=>n+h.strokes,0)}타 · 연습 시작점 기준, 공식 기록 미반영</p>${missionReport()}${visit.scenario ? retryVisitButton : ''}<button data-act="leaveVisit">방문 종료</button></main>`;bindCommon();return; }
+  if(visit && st.phase!=='playing') { const R=G.curRound(st);app.innerHTML=`<main class="card"><p class="k">연습 종료</p><h2>${visit.venue} · ${visit.scenario ? (visit.scenario.hi+1)+'번 홀 · '+G.LIE_NAME[visit.scenario.lie] : R.holes.length+'홀'}</h2><p>${R.holes.reduce((n,h)=>n+h.strokes,0)}타 · 연습 시작점 기준, 공식 기록 미반영</p>${missionReport()}${visit.run?.score?compareHole():visit.scenario?retryVisitButton:''}<button data-act="leaveVisit">방문 종료</button></main>`;bindCommon();return; }
   switch (st.phase) {
     case 'playing': return renderPlay();
     default: app.innerHTML = topbar() + `<main>${hubScreen()}</main>`;
@@ -3267,19 +3347,23 @@ function titleScreen() {
   } else if (s.blocked) cont = '<div class="card warnbox">저장소에 접근할 수 없어 이어하기를 사용할 수 없습니다.</div>';
   else if (s.err) cont = `<div class="card warnbox">저장을 읽을 수 없습니다: ${esc(s.err)}<br><button class="warn" data-act="wipe">저장 지우기</button></div>`;
   return `<div class="title"><div class="hero"><p class="k">FIELDNOTE / CADDIE</p><h1>가람산 투어 캐디</h1><p class="tag">공략은 캐디가, 스윙은 선수가.</p>${RIDGE}</div>
-  <section class="card visits"><p class="k">DOMESTIC / PRACTICE</p><h2 class="h">국내 코스 방문</h2>
+  ${cont}
+  <section class="card kickoff"><div><button class="primary" data-act="quick">빠른 한 홀</button>${s.none?'<button class="primary" data-act="tourStart">커리어 시작</button>':''}</div>
+  <p>Lake 1번 홀 · 연습은 저장되지 않아요.${s.none?'<br>커리어는 PT·휴식과 기본 가방으로 출전해요.<br>게임 내 PT 300만원 · 대회 경비 150만원':''}</p><b>추천을 바꾸거나 바로 SHOT을 누르세요.</b></section>
+    <section class="card visits"><p class="k">DOMESTIC / PRACTICE</p><h2 class="h">국내 코스 방문</h2>
   <p>연습 범위와 시작 라이를 고른 뒤 코스를 선택하세요. 파·거리·배치는 게임 재구성이며, 방문 기록은 커리어에 저장되지 않습니다.</p>
-  <label class="field"><span>방문·새 커리어 선수 외형 · 시작 능력 동일</span><select id="player-look">${playerOptions(s.st ? G.playerAppearance(s.st).id : undefined)}</select></label>
+  <p class="muted">원하면 선수와 의상을 바꿀 수 있어요.</p><label class="field"><span>방문·새 커리어 선수 외형 · 시작 능력 동일</span><select id="player-look">${playerOptions(s.st ? G.playerAppearance(s.st).id : undefined)}</select></label>
   ${wardrobeFields()}${practiceFields()}<div><b>화성 · 리베라CC</b><small>물가에서 돌아가는 길</small><button data-visit="lake">Lake → Valley</button><button data-visit="pine">Pinehill → Cherryhill</button></div>
   <div><b>안성 · 파인크리크CC</b><small>화이트티 기준 · 가상 지형</small><button data-visit="pc1">파인 → 크리크</button><button data-visit="pc2">크리크 → 밸리</button><button data-visit="pc3">밸리 → 파인</button></div>
   <div><b>고양 · 서울·한양CC</b><small>완만한 구릉과 포대 그린</small><button data-visit="old">OLD 코스</button><button data-visit="new">NEW 코스</button></div></section>
-  ${unsavedCareer ? '<div class="warnbox" role="alert">저장 실패 · 이 탭에서만 이어갈 수 있습니다. 새로고침하면 최근 진행을 잃습니다.</div>' : ''}${cont}${s.st ? '<details class="card fold newc"><summary>다른 선수로 새로 시작</summary>' : '<div class="card newc"><p class="k">NEW CAREER</p><h2 class="h">새 커리어</h2>'}
+  ${!s.st && !s.err ? '<div class="card newc"><p class="k">CUSTOM</p><h2 class="h">직접 준비하기</h2>' : ''}
+  ${!s.st && !s.err ? `
   <label class="field"><span>선수 이름</span><input type="text" id="pname" maxlength="10" value="한결" autocomplete="off"></label>
   <label class="field"><span>기본 구질</span><select id="stock-shape"><option value="straight">스트레이트</option><option value="fade">페이드 · 오른쪽 휨</option><option value="draw">드로우 · 왼쪽 휨</option></select></label>
   <details class="opt"><summary>시드 지정</summary><label class="field"><span>같은 시드는 같은 시즌 조건을 만듭니다</span><input type="text" id="pseed" placeholder="비우면 무작위" autocomplete="off"></label></details>
   <label class="opt-row"><input id="intro" type="checkbox" checked><span>초보 보정 · 첫 대회 1R 첫 3홀<small>풀샷·숲 직접 공략 거리 및 좌우 오차 30% 완화 · 끄면 기존 투어 기준</small></span></label>
   <button class="primary" data-act="new">새 커리어 시작</button>
-  ${s.st ? '<p class="muted">새로 시작하면 기존 저장을 덮어씁니다.</p></details>' : '</div>'}</div>`;
+  </div>` : ''}</div>`;
 }
 const RIDGE = '<svg class="ridge" viewBox="0 0 600 150" preserveAspectRatio="none" aria-hidden="true"><path d="M0 96 62 70 104 82 168 44 214 72 262 52 318 86 372 58 428 80 486 40 540 68 600 54V150H0Z" fill="#1b3565"/><path d="M0 116 54 100 120 112 190 84 248 106 316 92 380 114 452 90 520 108 600 94V150H0Z" fill="#14294f"/><path d="M0 134 90 122 180 132 280 118 380 132 470 122 600 130V150H0Z" fill="#0f1f3d"/></svg>';
 function phaseName(p) { return { seasonStart: '시즌 시작', preview: '대회 예고', weekly: '대회 주간', bag: '가방 등록', roundBrief: '라운드 브리핑', playing: '경기 중', roundEnd: '라운드 종료', eventEnd: '대회 종료', seasonEnd: '시즌 정산', winter: '겨울 훈련', careerEnd: '커리어 종료' }[p] || p; }
@@ -3618,7 +3702,7 @@ function openFeedback(){
 function deskHtml() {
   if (lastOut) return resultHtml();
   const html=S.kind==='putt'?puttDock():missionPicker()+shotDock();
-  return html.replace('<div class="act">',feedbackBar()+'<div class="act">');
+  return html.replace('<div class="act">',similarLie()+feedbackBar()+'<div class="act">');
 }
 function curDecision() {
   const ctx = S.ctx, kind = S.kind;
@@ -3802,7 +3886,7 @@ function approachDock() {
   const tog = mine && dec ? `<button class="clubtog" id="clubtog" aria-expanded="${!!sel.clubOpen}">클럽 변경 <i>${sel.clubOpen ? '▾' : '▴'}</i></button>` : '';
   const more = mine && dec && sel.clubOpen ? `<div class="dr"><span class="dl">클럽</span><div class="hs" id="clubrow">${ctx.bag.filter(c => G.clubAllowed(c, ctx.lie, dp)).map(c => { const e = G.bookEstimate(st.book, c, ctx.shownGround, st.season); return `<button data-club="${c}" aria-pressed="${dec.club === c}">${G.CLUBS[c].n}<small>표준 ${Math.round(e.carry)}m${e.n < 3 ? ' · 표본 ' + e.n : ''}</small></button>`; }).join('')}</div></div><div class="dr"><span class="dl">리스크</span><div class="seg">${G.RISK.map((r, i) => `<button data-risk="${i}" aria-pressed="${dec.risk === i}">${r.n}</button>`).join('')}</div></div>` : '';
   return `<div class="cad brief" id="brief"><span class="who" aria-hidden="true">캐디</span><span class="bt" aria-live="polite">${esc(b ? b.text : '')}</span></div>
-  <div class="paths"><button id="scout" aria-haspopup="dialog">${scoutMap(dec || S.rec).svg}그린맵</button><button class="recb" data-act="applyRec" id="recb" aria-pressed="${!!sel.fromRec}">캐디 추천</button><button class="adj" id="adj" aria-pressed="${mine}">내 결정</button></div>
+  <div class="paths"><button id="scout" aria-haspopup="dialog">${scoutMap(dec || S.rec).svg}그린맵</button><button class="recb" data-act="applyRec" id="recb" aria-pressed="${!!sel.fromRec}">추천 적용</button><button class="adj" id="adj" aria-pressed="${mine}">내 결정</button></div>
   ${why}${intents}<div class="curw"${dec || mine ? '' : ' hidden'}><div class="cur" id="cur">${cur}</div>${tog}</div>${more}
   <div class="act">${goButton()}</div>`;
 }
@@ -3825,7 +3909,59 @@ function puttDock() {
   return `<div class="read">${arrow}<div><b>경사: 컵을 위로 볼 때</b> ${esc(info.flow)} · ${esc(info.updown)} · ${info.levelName}<br><span class="muted">그린 빠르기 ${info.speedName} · 홀까지 ${info.d.toFixed(1)}m</span></div></div>
   <div class="dr"><span class="dl">방향<small>±${(G.CUP*100).toFixed(1)}cm</small></span><div class="seg aim"><button data-aim="-5" aria-label="왼쪽 다섯 칸">◀◀</button><button data-aim="-1" aria-label="왼쪽 한 칸">◀</button><button data-aim="0" class="aimv" aria-pressed="${sel.aim === 0}" aria-label="겨냥 ${aimText(sel.aim)}, 누르면 홀 중앙" id="aimtxt">${aimShort(sel.aim)}</button><button data-aim="1" aria-label="오른쪽 한 칸">▶</button><button data-aim="5" aria-label="오른쪽 다섯 칸">▶▶</button></div></div>
   <div class="dr"><span class="dl">세기</span><div class="seg">${G.PACE_NAME.map((n, i) => `<button data-pace="${i}" aria-pressed="${sel.pace === i}">${n}</button>`).join('')}</div></div>
-  <div class="act"><button class="del" data-act="autoPutt" title="같은 정보로 캐디가 대신 칩니다">캐디에게 맡기기</button>${goButton()}</div>`;
+  <div class="act"><button class="del" data-act="autoPutt" title="같은 정보로 캐디가 대신 칩니다">캐디 즉시 실행</button>${goButton()}</div>`;
+}
+// Only a live, internally consistent crossing can establish a side.
+function puttLesson(r,d,pin,rem,done){
+  const dx=pin[0]-r.start[0],dy=pin[1]-r.start[1],before=Math.hypot(dx,dy);
+  const past=((r.end[0]-pin[0])*dx+(r.end[1]-pin[1])*dy)/before;
+  let what='통과 방향 미확인',tip='새 위치에서 경사와 거리를 다시 읽어 보세요.';
+  if(Number.isFinite(r.over)&&Math.abs(past-r.over)<1e-5){
+    if(past<-.001){what='컵까지 짧음';tip=d.pace<2?'같은 거리와 경사라면 한 단계 강한 세기도 비교해 보세요.':'새 거리에서 오르막인지 먼저 확인하세요.';}
+    else if(past>.001&&Number.isFinite(r.latAtHole)&&Math.abs(r.latAtHole)>.001){
+      what=`컵 ${r.latAtHole<0?'왼쪽':'오른쪽'} 통과`;
+      tip=rem>before&&d.pace>0?'거리가 늘었으니 더 짧게 굴리는 붙이기도 비교해 보세요.':`같은 경사와 방향이라면 ${r.latAtHole<0?'오른쪽':'왼쪽'} 한 칸도 비교해 보세요.`;
+    }
+  }
+  return `<div class="lesson"><b>목표선 ${aimText(d.aim)} · ${what}</b><br>${before.toFixed(1)}m → ${rem.toFixed(1)}m · ${done?'다음 홀에서는 새 경사를 먼저 확인하세요.':r.lie===L.GREEN&&rem<=.5?'다음 자동 홀아웃도 1타입니다.':tip}</div>`;
+}
+function similarLie(){
+  if(visit||S.ctx.lie===L.TEE)return '';
+  const {lie,ball,pin}=S.ctx, dist=Math.hypot(pin[0]-ball.x,pin[1]-ball.y);
+  for(const h of G.curRound(st).holes.slice().reverse())for(const e of h.shots.slice().reverse()){
+    if(e.auto||e.lieBefore!==lie||!h.pin||!e.ballBefore||!e.res?.end||e.res.pen||e.pickup)continue;
+    const range=p=>Math.hypot(p[0]-h.pin[0],p[1]-h.pin[1]), from=range(e.ballBefore);
+    if(!(Math.abs(from-dist)<=Math.min(10,dist*.1)) || (lie===L.GREEN && (from<=.5 || dist<=.5)))continue;
+    return `<div class="lastlie">${h.hi+1}H ${G.LIE_NAME[lie]} ${from.toFixed(1)}m · ${esc(decLabel(e.dec))} → ${e.res.holed?'홀인':range(e.res.end).toFixed(1)+'m'} (라이·거리만 유사)</div>`;
+  }
+  return '';
+}
+// Snapshot before the first stroke, including order, shot keys, book and fatigue.
+function rememberStart(ctx){
+  const key=JSON.stringify([st.seed,st.cv,st.tm,st.wv,st.season,st.eventIdx,st.ev.round,G.curRound(st).hi,G.curRound(st).hole,ctx.henv,ctx.temp,ctx.stats,ctx.adapt,ctx.fatigue,ctx.bag]);
+  visit.prior=visit.pending?.key===key?visit.pending:null;
+  visit.pending=null;
+  visit.run={key,start:structuredClone(st)};
+}
+function recordOpening(ctx,out){
+  const r=out.res, land=r.land && r.land.every(Number.isFinite)?G.LIE_NAME[G.lieAt(ctx.h,...r.land)]:null;
+  const stop=r.pen?null:Math.hypot(ctx.pin[0]-r.end[0],ctx.pin[1]-r.end[1]);
+  visit.run.choice=decLabel(out.entry.dec);
+  visit.run.land=land||'미확인';
+  visit.run.stop=r.pen?'벌타 · 비교 불가':`${G.LIE_NAME[r.lie]} · ${stop.toFixed(1)}m`;
+}
+function compareHole(){
+  const col=(label,x)=>`<div><b>${label} · ${x?x.score+'타':'비교 불가'}</b><br>${x?`${esc(x.choice)}<br>착지 ${x.land}<br>정지 ${x.stop}`:'같은 조건의 직전 기록 없음'}</div>`;
+  return `<section class="duel"><strong>첫 샷 비교 · 홀 총타수</strong><div>${col('이전',visit.prior)}${col('이번',visit.run)}</div><button data-act="sameHole">같은 조건 재도전</button></section>`;
+}
+function retryHole(){
+  if(!visit?.run?.score||busy)return;
+  const {start,...last}=visit.run;
+  clearTimeout(advanceTimer);st=structuredClone(start);
+  visit.pending=last;visit.run=null;visit.previous=visit.current;visit.current=null;
+  sel=lastOut=previousResult=null;feed=[];preloadCast();render();
+  if(visit.quick)applyRec();
+  setTimeout(lockDesk(),350);
 }
 function resultHtml() {
   const o = lastOut, e = o.entry, r = o.res, ctx = o.ctx, putt = e.dec.kind === 'putt';
@@ -3835,7 +3971,7 @@ function resultHtml() {
   if (o.overlap) judge += ' · 예상 범위가 물·OB에 겹침';
   let where = '';
   if (o.pred && r.land && !r.pen && !r.treeHit) { const dx = r.end[0] - o.pred.cx, dy = r.end[1] - o.pred.cy, lat = (dx * o.pred.uy - dy * o.pred.ux) / (o.pred.sdW || 1), lon = (dx * o.pred.ux + dy * o.pred.uy) / (o.pred.sdL || 1); where = ` 예상 범위 ${Math.abs(lat) < .7 ? '가운데' : lat > 0 ? '오른쪽' : '왼쪽'}${Math.abs(lon) > 1 ? (lon > 0 ? ' 먼 쪽' : ' 짧은 쪽') : ''}${Math.hypot(lat, lon) > 1.6 ? ' 바깥' : ''}.`; }
-  const exec = putt ? `실행: ${r.holed ? '홀인' : (r.over < 0 ? Math.abs(r.over).toFixed(2) + 'm 짧음' : '홀을 ' + (r.over || 0).toFixed(2) + 'm 지나감')} · ${lossText(e.exec)}` : e.dec.kind === 'unplayable' ? '실행: 스윙 없음' : `실행: ${contact}.${where} ${lossText(e.exec)}`;
+  const exec = putt ? `실행: ${r.holed ? '홀인' : (!Number.isFinite(r.over)?'통과 미확인':r.over < 0 ? Math.abs(r.over).toFixed(2) + 'm 짧음' : '홀을 ' + r.over.toFixed(2) + 'm 지나감')} · ${lossText(e.exec)}` : e.dec.kind === 'unplayable' ? '실행: 스윙 없음' : `실행: ${contact}.${where} ${lossText(e.exec)}`;
   const obs = r.water || r.ob || r.treeHit ? (r.note||'') + (r.treeHit ? ' 나무 충돌로 비거리 제한' : '') : putt ? r.note : `관측: 캐리 ${r.carry.toFixed(0)}m · 런 ${r.run.toFixed(1)}m · 정점 ${r.apex}m · 지면 ${G.GROUND_NAME[ctx.henv.ground]}${ctx.henv.ground !== ctx.shownGround ? ' (예상과 다름)' : ''}`;
   const rem = Math.hypot(ctx.pin[0] - r.end[0], ctx.pin[1] - r.end[1]);
   let head = '';
@@ -3843,9 +3979,10 @@ function resultHtml() {
   const where1 = r.pen && visit?.scenario ? (r.ob?'OB':r.water?'물':'벌타') : r.holed ? '<b>홀인</b>' : `${G.LIE_NAME[r.lie]} · 핀 ${rem.toFixed(rem < 30 ? 1 : 0)}m`;
   const line = `${r.treeHit ? '<b>나무에 맞음</b> · ' : r.outcome ? '<b>'+esc(r.outcome.label)+'</b> · ' : ''}${head}<span class="n">${o.stroke}타</span> ${esc(putt ? G.PACE_NAME[e.dec.pace] + ' 퍼트' : shortDec(e.dec).split(' · ')[0])} → ${where1}${e.res.pen ? ' · <b class="pen">'+esc(r.note||'벌타')+'</b>' : ''}`;
   const R = G.curRound(st);
-  return `${o.holeDone?holeCard(R):''}<div class="resline" id="resline" role="status">${line}</div>${o.stroke===1?missionReport():''}
+  return `${o.holeDone?holeCard(R):''}<div class="resline" id="resline" role="status">${line}</div>${putt&&!r.holed&&!r.auto?puttLesson(r,e.dec,ctx.pin,rem,o.holeDone):`<div class="lastlie">판단 ${esc(lossText(e.judge))} · 실행 ${esc(lossText(e.exec))}</div>`}
+  ${visit&&o.holeDone?compareHole():''}${o.stroke===1?missionReport():''}
   <details class="ana" id="ana"><summary>결과 분석</summary><div class="anab"><p>${esc(judge)}</p><p>${esc(exec)}</p><p>${esc(obs)}</p>${o.pred&&r.outcome?`<p>예상 대비 캐리 ${r.carry>=o.pred.carry?'+':''}${(r.carry-o.pred.carry).toFixed(1)}m · ${G.RISK[e.dec.risk].n}${ctx.intro?' · 초보 보정 적용':''}</p>`:''}${o.holeDone ? `<p>${o.holeDone.hi + 1}번 홀 ${o.holeDone.strokes}타 (파 ${o.holeDone.par})${o.match ? ' · ' + esc(o.match) : ''}</p>` : ''}</div></details>
-  <div class="act">${visit?.scenario && o.stroke===1 ? retryVisitButton : ''}<button class="adj" data-act="replay">다시 보기</button><button class="primary go" data-act="nextShot" id="next">${st.phase === 'roundEnd' ? '라운드 결과' : o.holeDone ? '다음 홀' : '다음 공략'}</button></div>`;
+  <div class="act">${visit?.scenario && !o.holeDone && o.stroke===1 ? retryVisitButton : ''}${(o.replay||R?.mode==='highlight')&&/^(D|I[4-9])$/.test(e.dec.club)?'<button class="adj" style="font-size:12px;padding:4px;line-height:1.3" data-act="original">원본 스윙 보기</button>':''}<button class="adj" data-act="replay">다시 보기</button><button class="primary go" data-act="nextShot" id="next">${visit?.quick&&o.holeDone?'연습 종료':st.phase === 'roundEnd' ? '라운드 결과' : o.holeDone ? '다음 홀' : '다음 공략'}</button></div>`;
   void R;
 }
 
@@ -5564,7 +5701,7 @@ function drawSwing(x, ctx, look, t, sky, liveSand=false, poseTime=t) {
   if(HD&&kind){
     let cell;
     if(kind==='full'){
-      const rig=JointCast.solve(sample,look.set,[(GS.ball[0]*cw-24)*960/499,(GS.ball[1]*ch-12)*780/406],actor.id,look.arcPT);
+      const rig=JointCast.solve(sample,look.set,[(GS.ball[0]*cw-24)*960/499,(GS.ball[1]*ch-12)*780/406],actor.id,look.arcPT,look.reelSwing);
       cell=[JointCast.render(rig,actor),0,0,960,780,0,0];
     }else cell=actorCell(kind,pose,actor);
     if(cell){const [selected,sx,sy,w,h,left,top]=cell;
@@ -5909,6 +6046,7 @@ function playCamera(res, ctx, done, o = {}) {
   const putt = res.kind === 'putt', drop = res.kind === 'unplayable', look = shotLook(res, ctx, o.club), contact = res.contact || 0;
   look.actor=res.appearance || currentActor();
   look.arcPT=res.arcPT??0;
+  look.reelSwing=o.club==='D'||/^I[4-9]$/.test(o.club);
   if(!o.live && !o.prepared && o.still===undefined && res.appearance && HD){
     const wanted=castPages(hdKind(look.set),look.actor);if(wanted.some(p=>!p.castReady)){
       const owner=st;Promise.race([Promise.all(wanted.map(p=>p.loaded)),new Promise(r=>setTimeout(r,1500))]).then(()=>{if(st===owner)playCamera(res,ctx,done,{...o,prepared:true});});return;
@@ -6230,14 +6368,29 @@ function bindCommon() {
 function msg(err) { const m = $('#msg'); if (!m) { if (err) alert(err); return; } m.hidden = !err; m.textContent = err || ''; }
 function act(a, btn) {
   switch (a) {
+    case 'sameHole': retryHole();break;
     case 'practiceSettings': if(visit&&!busy)openSettings(); break;
     case 'retryVisit': if(visit) enterPracticeCourse(st.cv,G.playerAppearance(st).id,visit.scenario,visit.current || visit.previous,visit.goal); break;
     case 'leaveVisit': {
       if(!visit)break;clearTimeout(advanceTimer);busy=false;visit=null;sel=lastOut=previousResult=null;feed=[];if(!unsavedCareer)saveMsg='';st=loadSave().st||null;if(st)preloadCast();render();break;
     }
+    case 'quick':
+      enterPracticeCourse('lake',$('#player-look').value,null);
+      if(visit){visit.quick=true;applyRec();}
+      break;
+    case 'tourStart':
     case 'new': {
+      const check=loadSave();
+      if(!check.none && !(check.blocked && a==='new')){render();break;}
       const name = ($('#pname').value || '한결').trim().slice(0, 10), seed = ($('#pseed') && $('#pseed').value.trim()) || String(Math.floor(Math.random() * 1e9));
-      st = G.newCareer(seed, name, {intro:$('#intro').checked}); st.player.wardrobe={...titleWardrobe}; G.selectPlayer(st,$('#player-look').value); st.player.stats.stockShape = $('#stock-shape')?.value || 'straight'; st.created = Date.now(); save(); preloadCast(); render(); break;
+      st = G.newCareer(seed, name, {intro:$('#intro').checked}); st.player.wardrobe={...titleWardrobe}; G.selectPlayer(st,$('#player-look').value); st.player.stats.stockShape = $('#stock-shape')?.value || 'straight'; st.created = Date.now();
+      if(a==='tourStart'){
+        const err=G.beginEventWeek(st)||G.weeklyAction(st,'pt')||G.weeklyAction(st,'rest')||G.registerBag(st,st.ev.bag)||G.startRound(st,'full');
+        if(err){st=null;render();msg(err);break;}
+        if(G.curRound(st).suspended)G.ackSuspension(st);
+        sel=lastOut=previousResult=null;feed=[];
+      }
+      save(); preloadCast(); render(); if(a==='tourStart' && $('#desk'))applyRec(); break;
     }
     case 'continue': { const s = loadSave(); if (s.st) { st = s.st; preloadCast(); lastOut = null; sel = null; feed = []; render(); } break; }
     case 'wipe':
@@ -6258,7 +6411,8 @@ function act(a, btn) {
     case 'applyRec': applyRec(); break;
     case 'autoPutt': { if (busy) return; const d = G.autoPutt(S.ctx); fire(d); break; }
     case 'resumeHole': if(st.awaitHole){delete st.awaitHole;save();lastOut=sel=null;render();setTimeout(lockDesk(),350);} break;
-    case 'nextShot': clearTimeout(advanceTimer); if(!lastOut||busy)break;if(st.awaitHole){delete st.awaitHole;save();}previousResult={record:lastOut, label:$('#resline')?.textContent||'',analysis:$('#ana')?.outerHTML||'',owner:st};lastOut = null; sel = sel ? { keepOpen: sel.keepOpen } : null; render(); setTimeout(lockDesk(),350); break;
+    case 'nextShot': if(visit?.quick&&lastOut?.holeDone&&!busy)return act('leaveVisit');clearTimeout(advanceTimer); if(!lastOut||busy)break;if(st.awaitHole){delete st.awaitHole;save();}previousResult={record:lastOut, label:$('#resline')?.textContent||'',analysis:$('#ana')?.outerHTML||'',owner:st};lastOut = null; sel = sel ? { keepOpen: sel.keepOpen } : null; render(); setTimeout(lockDesk(),350); break;
+    case 'original': if(lastOut&&!busy){clearTimeout(advanceTimer);openSwingView(lastOut.entry.dec.club,lastOut.res.appearance||currentActor(),lastOut.res.arcPT??0);} break;
     case 'replay': clearTimeout(advanceTimer); if (lastOut && !busy) { const unlock=lockDesk(); busy = true; skipFx = false; const co = { club: lastOut.entry.dec.club, dec: lastOut.entry.dec }, end = () => { busy = false; unlock(); const n=$('#next'); if(n)n.disabled=false; drawMap(); }; if(lastOut.replay){
         // One continuous replay: original slow lead-in, then only contact → flight → landing.
         const shot=lastOut;
@@ -6268,6 +6422,7 @@ function act(a, btn) {
   }
 }
 function applyRec() {
+  if(busy || lastOut)return;
   // 추천은 선택만 채운다. 절대 샷을 내보내지 않는다.
   const r = S.rec; if (!r || S.kind === 'putt') return;
   if (S.ap) { sel.fromRec = true; sel.mode = 'rec'; sel.land = null; sel.intent = null; sel.club = null; sel.risk = null; sel.clubOpen = false; refreshDesk(); return; }
@@ -6364,10 +6519,13 @@ function fire(dec) {
   const R = G.curRound(st), holesBefore = R.holes.length, stroke = R.hole.total + 1;
   const hl = R.mode === 'highlight';
   const pr = G.highlightPriority(st, ctx);
+  if(visit && stroke===1)rememberStart(ctx);
   const out = G.playerShot(st, dec, { hl });
   if (out.err) { busy = false; refreshDesk(); alert(out.err); return; }
   const R2 = G.curRound(st);
   const holeDone = R2.holes.length > holesBefore ? R2.holes[R2.holes.length - 1] : null;
+  if(visit && stroke===1)recordOpening(ctx,out);
+  if(visit && holeDone)visit.run.score=holeDone.strokes;
   let match = '';
   if (holeDone && st.ev.match) { const m = st.ev.match, last = m.holes[m.holes.length - 1]; match = `상대 ${last.o}타 → ${last.res > 0 ? '홀 승' : last.res < 0 ? '홀 패' : '비김'} · ${m.status === 0 ? 'AS' : m.status > 0 ? m.status + ' UP' : -m.status + ' DN'}`; }
   if(holeDone&&!visit)st.awaitHole=true;
@@ -6376,7 +6534,7 @@ function fire(dec) {
   const camO = { club: dec.club, dec: out.entry.dec }, info = m ? replayInfo(m, out.entry, out.res, ctx, (holeDone ? holeDone.hi : R2.hole.hi) + 1, stroke) : null;
   const owner = st;
   const mission=visit?.scenario && stroke===1 ? G.practiceResult(visit.goal,ctx.pin,out.res) : null;
-  const finish = () => { if(st!==owner)return; if(mission) visit.current={...mission,expected:pred?[pred.lx,pred.ly]:null,land:out.res.land,stop:landingEnd(out.res),club:G.CLUBS[dec.club].n,risk:G.RISK[dec.risk].n}; busy = false; lastOut = { stroke, res: out.res, entry: out.entry, ctx, pred, overlap, holeDone, match, replay: info }; $('#desk').innerHTML = resultHtml(); bindDesk(); bindCommon(); drawMap(); const p = $('#pos'); if (p) p.innerHTML = posText(); armResultControls(!mission&&!holeDone); };
+  const finish = () => { if(st!==owner)return; if(mission) visit.current={...mission,expected:pred?[pred.lx,pred.ly]:null,land:out.res.land,stop:landingEnd(out.res),club:G.CLUBS[dec.club].n,risk:G.RISK[dec.risk].n}; busy = false; lastOut = { stroke, res: out.res, entry: out.entry, ctx, pred, overlap, holeDone, match, replay: info }; $('#desk').innerHTML = resultHtml(); $('#desk').scrollTop=0; bindDesk(); bindCommon(); drawMap(); const p = $('#pos'); if (p) p.innerHTML = posText(); armResultControls(!mission&&!holeDone); };
   // 연출 기록(샷마다 한 줄): replay = 리플레이를 실제로 보였나, hl = 하이라이트 순간인가(움직임 줄이기면 보이지 않을 뿐 같은 판정)
   const show = !!(m && !prefs.reduced);
   fxLog.push({ replay: false, zoom: show, hl: !!m, why: m ? m.why : null, v: m ? m.v : null, n: out.entry.n, kind: dec.kind });
