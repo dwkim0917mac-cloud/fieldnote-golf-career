@@ -2084,6 +2084,12 @@ const PLAYERS = Object.freeze([
  {id:'min',name:'민준',age:52,gender:'남성',look:'은빛 머리 · 남색'},
  {id:'yun',name:'윤희',age:58,gender:'여성',look:'은빛 단발 · 산호색'}
 ]);
+// Cosmetic only: each career owns its four training counters.
+const ARC_LIMIT=3;
+function arcPT(st,id=playerAppearance(st).id){
+  const n=st.player.arcTraining?.[id];
+  return Number.isInteger(n)?clamp(n,0,ARC_LIMIT):0;
+}
 function playerAppearance(st) { return PLAYERS.find(p=>p.id===st.player.appearance)||PLAYERS[0]; }
 const OUTFITS=Object.freeze({base:'기본 투어 셔츠',tide:'라군 폴로',sand:'샌드 투톤'});
 function appearanceSnapshot(st){const id=playerAppearance(st).id, k=st.player.wardrobe?.[id];return {id,outfit:Object.hasOwn(OUTFITS,k)?k:'base'};}
@@ -2094,7 +2100,7 @@ function newCareer(seed, name, options = {}) {
   const st = {
     v: SAVE_VERSION, seed, name: name || '신인', created: 0,
     season: 1, eventIdx: 0, phase: 'seasonStart',
-    player: { id: 'P', name: name || '신인', stats: newPlayerStats(), balance: 4000, fatigue: 0, adapt: {}, corrections: {}, pt: 0 },
+    player: { id: 'P', name: name || '신인', stats: newPlayerStats(), balance: 4000, fatigue: 0, adapt: {}, corrections: {}, pt: 0, arcTraining: {} },
     ledger: [], book: emptyBook(), roster: initialRoster(seed), history: [], cur: null, ev: null, slots: [], careerDone: false, tm: TERRAIN_LATEST, cv: COURSE_LATEST, wv: WATER_LATEST
   };
   TERRAIN = TERRAIN_LATEST; COURSE = COURSE_LATEST; WATERV = WATER_LATEST;
@@ -2124,7 +2130,7 @@ function ledger(st, type, label, amount) { st.player.balance = Math.round((st.pl
 
 const WEEK_ACTIONS = {
   practice: { n: '연습 라운드', cost: 150, fat: 6, d: '이번 대회 코스 9홀을 대회 조건으로 돈다. 클럽 표본, 배수·그늘 관측' },
-  pt: { n: 'PT', cost: 300, fat: 2, d: '체력(피로 축적 감소)과 비거리 소폭 향상' },
+  pt: { n: 'PT', cost: 300, fat: 2, d: '체력·비거리 소폭 향상' },
   swing: { n: '스윙교정', cost: 600, fat: 2, d: '지정 클럽군 분산 감소(남은 격차의 일부). 다음 대회는 적응 기간, 표본은 "교정 이전". 비용은 같은 클럽군 교정 횟수만큼 오른다' },
   rest: { n: '휴식', cost: 0, fat: -18, d: '피로 크게 감소' }
 };
@@ -2146,7 +2152,10 @@ function applyTraining(st, act, group, winter) {
   if (cost > 0 && !canAfford(st, cost)) return '잔고가 부족합니다 (필요 ' + cost + '만원)';
   if (cost) ledger(st, 'training', def.n + (act === 'swing' ? '(' + GROUPS[group] + ')' : ''), -cost);
   P.fatigue = clamp(P.fatigue + def.fat, 0, 100);
-  if (act === 'pt') { P.stats.stamina = +Math.min(1, P.stats.stamina + .06).toFixed(3); P.stats.power = +(P.stats.power + (1.05 - P.stats.power) * .08).toFixed(4); P.pt++; }
+  if (act === 'pt') { P.stats.stamina = +Math.min(1, P.stats.stamina + .06).toFixed(3); P.stats.power = +(P.stats.power + (1.05 - P.stats.power) * .08).toFixed(4); P.pt=(P.pt||0)+1;
+    const id=playerAppearance(st).id;
+    (P.arcTraining??={})[id]=Math.min(ARC_LIMIT,arcPT(st,id)+1);
+  }
   if (act === 'swing') {
     P.stats.acc[group] = +(.8 + (P.stats.acc[group] - .8) * .86).toFixed(4);
     P.adapt[group] = winter ? 0 : 1; P.corrections[group] = (P.corrections[group] || 0) + 1;
@@ -2370,6 +2379,7 @@ function playerShot(st, dec, opts = {}) {
   const key = shotKey(st.seed, st.season, st.eventIdx, H.rk, H.hi, 'P', H.n);
   const res = runShot(ctx, dec, key);
   res.startLie = ctx.lie; res.appearance=appearanceSnapshot(st);
+  if(dec.kind==='full') res.arcPT=arcPT(st);
   // 판단/실행 평가(기록용, 성적 계산에 쓰지 않음 S9)
   const rec = decide(ctx);
   const eC = judgeShot(ctx, dec, key), eR = decKey(rec) === decKey(dec) ? eC : judgeShot(ctx, rec, key);
@@ -2388,6 +2398,7 @@ function playerShot(st, dec, opts = {}) {
 }
 function slimDec(d) { const o = { kind: d.kind, club: d.club || 'P', line: d.line, risk: d.risk }; if (d.kind === 'putt') { o.aim = d.aim; o.pace = d.pace; } else { o.tx = +(+d.tx).toFixed(2); o.ty = +(+d.ty).toFixed(2); if (d.style) o.style = d.style; if (d.nudge) o.nudge = d.nudge; } return o; }
 function slimRes(r) { const f = v => +v.toFixed(2); const res = { start: r.start.map(f), land: r.land ? r.land.map(f) : null, end: r.end.map(f), carry: f(r.carry || 0), run: f(r.run || 0), apex: r.apex || 0, contact: f(r.contact || 0), lie: r.lie, pen: r.pen, strokes: r.strokes, holed: !!r.holed, water: !!r.water, ob: !!r.ob, treeHit: !!r.treeHit, note: r.note || '' };
+  if (r.arcPT !== undefined) res.arcPT=r.arcPT;
   if (r.appearance) res.appearance = {...r.appearance};
   if (r.outcome !== undefined) res.outcome = r.outcome;
   if (r.hazardEnd) res.hazardEnd = r.hazardEnd.map(f);
@@ -2636,6 +2647,8 @@ function migrate(obj) {
   if (obj.v > SAVE_VERSION) throw new Error('더 새로운 버전(v' + obj.v + ')의 저장입니다. 이 빌드는 v' + SAVE_VERSION + '까지 읽습니다');
   if (!obj.seed || !obj.player || !obj.roster) throw new Error('저장 데이터가 손상되었습니다');
   // 지형 버전: 대회 도중 저장은 그 대회를 저장된 지형(없으면 1)으로 끝내고, 다음 대회부터 최신. 대회 밖이면 바로 최신
+  // Legacy PT has no actor history. Attribute it once, before a player switch.
+  obj.player.arcTraining??={ [playerAppearance(obj).id]: Math.min(ARC_LIMIT,obj.player.pt||0) };
   const outside = ['seasonStart', 'preview', 'seasonEnd', 'winter', 'careerEnd'].includes(obj.phase);
   if (obj.tm === undefined || outside) obj.tm = outside ? TERRAIN_LATEST : 1;
   TERRAIN = obj.tm;
@@ -2671,7 +2684,7 @@ const api = {
   rng, hashStr, gauss, fbm, vnoise, lieAt, lieRaw, heightAt, greenRadius, cupOk, GREEN_KINDS, TERRAIN_LATEST, stanceAt, stanceFx, terrainVersion, slopeLevel, greenEdgeDist, greenGrad, pathInfo, pointAtS, inWater, inWater1, inWater2, waterDist, waterVersion, WATER_LATEST, useWater, teePos, pinFor, eventInfo, eventEnv, forecast,
   troubleOptions, nearestOut, greenZ, simulateShot, simulatePutt, runShot, estimateShot, decide, autoPutt, puttInfo, puttRead, predict, predictChip, lineTargets, knowledgeFor, candidateClubs, clubAllowed, shotKind, playDistance, expStrokes, judgeShot, chipClub, chipStyles, hazardOverlap, landingWater, approachMode, approachSurface, mapLandingPlan, hazardCarry, approachPlan, approachBrief, approachReason,
   bookEstimate, emptyBook, validateBag, playHoleAuto, aiRound, makeCtx, shotKey,
-  PLAYERS, OUTFITS, appearanceSnapshot, selectOutfit, playerAppearance, selectPlayer, newCareer, beginEventWeek, weeklyAction, registerBag, startRound, playerCtx, playerShot, ackSuspension, afterRound, nextEvent, beginWinter, winterAction, nextSeason,
+  PLAYERS, OUTFITS, ARC_LIMIT, arcPT, appearanceSnapshot, selectOutfit, playerAppearance, selectPlayer, newCareer, beginEventWeek, weeklyAction, registerBag, startRound, playerCtx, playerShot, ackSuspension, afterRound, nextEvent, beginWinter, winterAction, nextSeason,
   playoffHoleScores, liveBoard, situation, seasonStandings, eventOf, curRound, eventTotals, isHighlightStop, highlightPriority, stepHighlight, autoDecision, sandboxShot, sandboxCtx, shotEntry,
   serialize, deserialize, migrate, clearAICache, canAfford, trainingCost, rating, prizeFor, pointsFor, rankTies, distribute, decKey, aiR3Totals
 };
@@ -2710,7 +2723,7 @@ window.JointCast=(()=>{
    for(let n=0;n<22;n++)out[n]+=a[n<4?n:k+n-4]*w/6;});
   return out;
  }
- function solve(f,set,ball){
+ function solve(f,set,ball,id='han',pt=0){
   // Reach the same hold on the same clock, with zero velocity and acceleration.
   const u=Math.max(0,(f-71)/4);
   const bodyF=f+4*u**3*(4-7*u+3*u*u);
@@ -2813,10 +2826,14 @@ window.JointCast=(()=>{
   if(f>6&&f<44){
    const t=ease(Math.min(1,(f-6)/12,(44-f)/9));
    const shoulder=p.shoulder1,old=unit(guide.slice(0,3)),pole=guide.slice(3,6);
-   const hand=add(grip,axis,-10),ray=unit(add(sub(hand,shoulder),[-41,0,26]));
-   const wrist=mix(add(hand,old,23),add(shoulder,ray,182.5),t);
-   const offset=unit(mix(old,add(ray.map(x=>-x),unit(reject(pole,ray)),.11),t));
-   axis=unit(add(axis,[0,-.39,-.47],t));
+   // Rotate the reach and shaft together, peaking only at transition.
+   const arc=({min:-18,yun:-10,han:-2,seo:6}[id]??-2)+([0,5,8,10][pt]??0);
+   const angle=rad*arc*ease(Math.max(0,Math.min(1,(f-10)/18,(43-f)/13)));
+   const turn=([x,y,z])=>[x*cos(angle)-y*sin(angle),x*sin(angle)+y*cos(angle),z];
+   const hand=add(grip,axis,-10),ray=turn(unit(add(sub(hand,shoulder),[-41,0,26])));
+   const wrist=mix(add(hand,old,23),add(shoulder,ray,175),t);
+   const offset=unit(mix(old,add(ray.map(x=>-x),unit(reject(pole,ray)),.34),t));
+   axis=turn(unit(add(axis,[0,-.39,-.47],t)));
    grip=add(add(wrist,offset,-23),axis,10);
    // Re-aim the trail wrist toward its elbow as the shared grip rises.
    const trail=add(grip,axis,10),base=p['shoulder-1'],v=sub(trail,base),n=unit(v);
@@ -3212,7 +3229,12 @@ function render() {
   }
   bindCommon();
 }
-function playerOptions(id='han') { return G.PLAYERS.map(p=>`<option value="${p.id}" ${id===p.id?'selected':''}>${p.name} · ${p.age}세 ${p.gender} · ${p.look}</option>`).join(''); }
+function trainingInfo(k,item){
+  if(k!=='pt')return item.d;
+  const n=G.arcPT(st);
+  return `${item.d} · ${G.playerAppearance(st).name} 백스윙 ${n===G.ARC_LIMIT?'최대':`조금 더 높게 (${n}→${n+1}/${G.ARC_LIMIT})`}`;
+}
+function playerOptions(id='han') { return G.PLAYERS.map(p=>`<option value="${p.id}" ${id===p.id?'selected':''}>${p.name} · ${p.age}세 ${p.gender} · ${{min:'낮은',yun:'간결한',han:'중간',seo:'높은'}[p.id]} 백스윙 · ${p.look}</option>`).join(''); }
 function practiceFields() {
   const holes = Array.from({length:18},(_,i)=>`<option value="${i}">${i+1}번 홀 (${i<9?'전반':'후반'} ${i%9+1}번)</option>`).join('');
   return `<p>게임 시뮬레이션 · 실제 측량도 아님. 벙커·러프 위치는 게임 지형 기준입니다.</p><label class="field"><span>연습 범위</span><select id="practice-hole"><option value="">18홀 전체 · 티에서 시작</option>${holes}</select></label><label class="field"><span>선택한 홀의 시작 라이</span><select id="practice-lie" aria-describedby="lie-hint" disabled>${[L.FAIRWAY,L.ROUGH,L.BUNKER].map(l=>`<option value="${l}">${G.LIE_NAME[l]}</option>`).join('')}</select></label><small id="lie-hint">특정 홀 선택 시 시작 라이를 변경할 수 있습니다.</small>`;
@@ -3320,7 +3342,7 @@ function previewCard(ev) {
 }
 function weeklyCard(ev) {
   const P = st.player, used = st.slots.length;
-  const acts = Object.entries(G.WEEK_ACTIONS).map(([k, a]) => { const c = G.trainingCost(st, k, sel && sel.grp); return `<button data-wk="${k}" ${c > P.balance ? 'disabled' : ''}>${a.n}<small>${c ? won(c) : '무료'}${k === 'swing' && !(sel && sel.grp) ? '~' : ''}</small><small>${a.d}</small></button>`; }).join('');
+  const acts = Object.entries(G.WEEK_ACTIONS).map(([k, a]) => { const c = G.trainingCost(st, k, sel && sel.grp); return `<button data-wk="${k}" ${c > P.balance ? 'disabled' : ''}>${a.n}<small>${c ? won(c) : '무료'}${k === 'swing' && !(sel && sel.grp) ? '~' : ''}</small><small>${trainingInfo(k,a)}</small></button>`; }).join('');
   const groups = Object.entries(G.GROUPS).map(([k, n]) => `<button data-grp="${k}" aria-pressed="${sel && sel.grp === k}">${n}</button>`).join('');
   const slotN = s => G.WEEK_ACTIONS[s.split(':')[0]].n + (s.includes(':') ? '(' + G.GROUPS[s.split(':')[1]] + ')' : '');
   return `<div class="card"><p class="k">EVENT WEEK · ${used}/2</p><h1>대회 주간</h1>${eventConditions(ev)}${forecastTable()}
@@ -3437,7 +3459,7 @@ function seasonEndCard() {
 }
 function winterCard() {
   const P = st.player;
-  const acts = Object.entries(G.WINTER_ACTIONS).map(([k, a]) => { const c = G.trainingCost(st, k, sel && sel.grp, true); return `<button data-wt="${k}" ${c > P.balance || st.slots.length >= 2 ? 'disabled' : ''}>${a.n}<small>${c ? won(c) : '무료'}${k === 'swing' && !(sel && sel.grp) ? '~' : ''}</small><small>${a.d}</small></button>`; }).join('');
+  const acts = Object.entries(G.WINTER_ACTIONS).map(([k, a]) => { const c = G.trainingCost(st, k, sel && sel.grp, true); return `<button data-wt="${k}" ${c > P.balance || st.slots.length >= 2 ? 'disabled' : ''}>${a.n}<small>${c ? won(c) : '무료'}${k === 'swing' && !(sel && sel.grp) ? '~' : ''}</small><small>${trainingInfo(k,a)}</small></button>`; }).join('');
   const groups = Object.entries(G.GROUPS).map(([k, n]) => `<button data-grp="${k}" aria-pressed="${sel && sel.grp === k}">${n}</button>`).join('');
   return `<div class="card"><p class="k">WINTER · ${st.slots.length}/2</p><h1>겨울 훈련</h1>
   <p>${won(P.balance)}</p><h2>행동</h2><div class="row acts">${acts}</div><details class="sub"><summary>스윙교정 클럽군${sel && sel.grp ? ' · ' + G.GROUPS[sel.grp] : ''}</summary><div class="row">${groups}</div></details><p class="warnbox" id="msg" hidden></p>
@@ -5542,7 +5564,7 @@ function drawSwing(x, ctx, look, t, sky, liveSand=false, poseTime=t) {
   if(HD&&kind){
     let cell;
     if(kind==='full'){
-      const rig=JointCast.solve(sample,look.set,[(GS.ball[0]*cw-24)*960/499,(GS.ball[1]*ch-12)*780/406]);
+      const rig=JointCast.solve(sample,look.set,[(GS.ball[0]*cw-24)*960/499,(GS.ball[1]*ch-12)*780/406],actor.id,look.arcPT);
       cell=[JointCast.render(rig,actor),0,0,960,780,0,0];
     }else cell=actorCell(kind,pose,actor);
     if(cell){const [selected,sx,sy,w,h,left,top]=cell;
@@ -5886,6 +5908,7 @@ function playCamera(res, ctx, done, o = {}) {
   const x = cv.getContext('2d'), v = o.view || mapView || viewFor(ctx, false), bg = buildBg(ctx, v);
   const putt = res.kind === 'putt', drop = res.kind === 'unplayable', look = shotLook(res, ctx, o.club), contact = res.contact || 0;
   look.actor=res.appearance || currentActor();
+  look.arcPT=res.arcPT??0;
   if(!o.live && !o.prepared && o.still===undefined && res.appearance && HD){
     const wanted=castPages(hdKind(look.set),look.actor);if(wanted.some(p=>!p.castReady)){
       const owner=st;Promise.race([Promise.all(wanted.map(p=>p.loaded)),new Promise(r=>setTimeout(r,1500))]).then(()=>{if(st===owner)playCamera(res,ctx,done,{...o,prepared:true});});return;
@@ -6193,7 +6216,7 @@ function bindCommon() {
       };
       const after=Math.min(100,Math.max(0,P.fatigue+item.fat));
       if(!cost&&after===P.fatigue)return commit();
-      const box=overlay(`<p class="k">행동 ${st.slots.length+1} / 2</p><h1>${item.n} ${group?G.GROUPS[group]:''}</h1><p>${item.d}</p><p>비용 ${won(cost)} · 잔액 ${won(P.balance)} → ${won(P.balance-cost)}</p><p>피로 ${P.fatigue} → ${after}</p><button id="approve" class="primary" disabled>확인하고 실행</button>`);
+      const box=overlay(`<p class="k">행동 ${st.slots.length+1} / 2</p><h1>${item.n} ${group?G.GROUPS[group]:''}</h1><p>${trainingInfo(k,item)}</p><p>비용 ${won(cost)} · 잔액 ${won(P.balance)} → ${won(P.balance-cost)}</p><p>피로 ${P.fatigue} → ${after}</p><button id="approve" class="primary" disabled>확인하고 실행</button>`);
       const cancel=box.querySelector('[data-close]'),approve=box.querySelector('#approve');cancel.textContent='취소';cancel.focus();
       setTimeout(()=>approve.disabled=false,350);
       approve.onclick=()=>{if(approve.disabled||!box.isConnected)return;approve.disabled=true;cancel.click();commit();};
