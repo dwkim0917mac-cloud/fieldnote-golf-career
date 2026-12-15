@@ -3350,6 +3350,7 @@ function titleScreen() {
   ${cont}
   <section class="card kickoff"><div><button class="primary" data-act="quick">빠른 한 홀</button>${s.none?'<button class="primary" data-act="tourStart">커리어 시작</button>':''}</div>
   <p>Lake 1번 홀 · 연습은 저장되지 않아요.${s.none?'<br>커리어는 PT·휴식과 기본 가방으로 출전해요.<br>게임 내 PT 300만원 · 대회 경비 150만원':''}</p><b>추천을 바꾸거나 바로 SHOT을 누르세요.</b></section>
+  <p><a style="color:inherit;text-decoration:underline;padding:10px;display:inline-block" href="mailto:dwkim0917.mac@gmail.com?subject=${encodeURIComponent('[가람산 골프 피드백]')}">피드백 보내기 · 메일 앱 열기</a></p>
     <section class="card visits"><p class="k">DOMESTIC / PRACTICE</p><h2 class="h">국내 코스 방문</h2>
   <p>연습 범위와 시작 라이를 고른 뒤 코스를 선택하세요. 파·거리·배치는 게임 재구성이며, 방문 기록은 커리어에 저장되지 않습니다.</p>
   <p class="muted">원하면 선수와 의상을 바꿀 수 있어요.</p><label class="field"><span>방문·새 커리어 선수 외형 · 시작 능력 동일</span><select id="player-look">${playerOptions(s.st ? G.playerAppearance(s.st).id : undefined)}</select></label>
