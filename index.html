@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-src https://www.instagram.com; media-src blob:; connect-src 'none'">
-<title>가람산 투어 캐디 LIVE — 실사 중계 변형</title>
+<title>핀루트 | PIN ROUTE: Golf Course Simulator</title>
 <style>
 /* ── 한 벌의 화면 체계: 남색 판 + 파랑 조작 + 노랑 핵심 숫자. 빨강은 위험·경고에만.
 .kit{display:flex;align-items:center;gap:14px;margin:8px 0}.kit canvas{width:76px;height:95px;background:#d9e2df;border-radius:8px}.kit label{flex:1}
@@ -3346,7 +3346,7 @@ function titleScreen() {
     cont = `<div class="card resume"><p class="k">이어하기</p><h2 class="h">${esc(t.player.name)} · 시즌 ${t.season}</h2><dl class="facts"><div><dt>대회</dt><dd>${esc(ev.name)}</dd></div><div><dt>진행</dt><dd>${phaseName(t.phase)}</dd></div><div><dt>잔고</dt><dd>${won(t.player.balance)}</dd></div></dl><button class="primary" data-act="continue">이어서 하기</button></div>`;
   } else if (s.blocked) cont = '<div class="card warnbox">저장소에 접근할 수 없어 이어하기를 사용할 수 없습니다.</div>';
   else if (s.err) cont = `<div class="card warnbox">저장을 읽을 수 없습니다: ${esc(s.err)}<br><button class="warn" data-act="wipe">저장 지우기</button></div>`;
-  return `<div class="title"><div class="hero"><p class="k">FIELDNOTE / CADDIE</p><h1>가람산 투어 캐디</h1><p class="tag">공략은 캐디가, 스윙은 선수가.</p>${RIDGE}</div>
+  return `<div class="title"><div class="hero"><p class="k">PIN ROUTE / 골프 코스 시뮬레이터</p><h1>핀루트</h1><p class="tag">공략은 캐디가, 스윙은 선수가.</p>${RIDGE}</div>
   ${cont}
   <section class="card kickoff"><div><button class="primary" data-act="quick">빠른 한 홀</button>${s.none?'<button class="primary" data-act="tourStart">커리어 시작</button>':''}</div>
   <p>Lake 1번 홀 · 연습은 저장되지 않아요.${s.none?'<br>커리어는 PT·휴식과 기본 가방으로 출전해요.<br>게임 내 PT 300만원 · 대회 경비 150만원':''}</p><b>추천을 바꾸거나 바로 SHOT을 누르세요.</b></section>
