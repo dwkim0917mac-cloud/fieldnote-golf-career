@@ -1,7 +1,27 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-src https://www.instagram.com; media-src blob:; connect-src 'none'">
-<title>핀루트 | PIN ROUTE: Golf Course Simulator</title>
+<title>핀루트 | 11개 시설, 30개 루트로 즐기는 웹 골프 게임</title>
+<meta name="description" content="바람을 읽고 클럽과 방향을 골라 한 홀을 공략하세요. 핀루트는 11개 시설의 30개 루트를 즐기는 웹 골프 게임입니다. 지형과 바람은 실측값이 아닌 모의 환경입니다.">
+<link rel="canonical" href="https://dwkim0917mac-cloud.github.io/fieldnote-golf-career/">
+<meta property="og:title" content="핀루트 | 11개 시설, 30개 루트로 즐기는 웹 골프 게임">
+<meta property="og:description" content="바람을 읽고 클럽과 방향을 골라 한 홀을 공략하세요. 핀루트는 11개 시설의 30개 루트를 즐기는 웹 골프 게임입니다. 지형과 바람은 실측값이 아닌 모의 환경입니다.">
+<meta property="og:url" content="https://dwkim0917mac-cloud.github.io/fieldnote-golf-career/">
+<meta property="og:image" content="https://dwkim0917mac-cloud.github.io/fieldnote-golf-career/pinroute.jpg">
+<meta property="og:image:alt" content="핀루트 게임 속 호숫가에서 스윙을 마친 선수와 11개 시설·30개 루트 안내">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:site_name" content="핀루트">
+<meta property="og:image:width" content="800">
+<meta property="og:image:height" content="400">
+<meta property="og:image:type" content="image/jpeg">
+<meta name="twitter:title" content="핀루트 | 11개 시설, 30개 루트로 즐기는 웹 골프 게임">
+<meta name="twitter:description" content="바람을 읽고 클럽과 방향을 골라 한 홀을 공략하세요. 핀루트는 11개 시설의 30개 루트를 즐기는 웹 골프 게임입니다. 지형과 바람은 실측값이 아닌 모의 환경입니다.">
+<meta name="twitter:url" content="https://dwkim0917mac-cloud.github.io/fieldnote-golf-career/">
+<meta name="twitter:image" content="https://dwkim0917mac-cloud.github.io/fieldnote-golf-career/pinroute.jpg">
+<meta name="twitter:image:alt" content="핀루트 게임 속 호숫가에서 스윙을 마친 선수와 11개 시설·30개 루트 안내">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "핀루트", "alternateName": "PIN ROUTE", "url": "https://dwkim0917mac-cloud.github.io/fieldnote-golf-career/", "description": "바람을 읽고 클럽과 방향을 골라 한 홀을 공략하세요. 핀루트는 11개 시설의 30개 루트를 즐기는 웹 골프 게임입니다. 지형과 바람은 실측값이 아닌 모의 환경입니다.", "image": "https://dwkim0917mac-cloud.github.io/fieldnote-golf-career/pinroute.jpg", "genre": "골프 시뮬레이션", "applicationCategory": "GameApplication", "gamePlatform": "Web browser", "inLanguage": "ko", "playMode": "https://schema.org/SinglePlayer", "isAccessibleForFree": true}</script>
 <style>
 /* ── 한 벌의 화면 체계: 남색 판 + 파랑 조작 + 노랑 핵심 숫자. 빨강은 위험·경고에만.
 .kit{display:flex;align-items:center;gap:14px;margin:8px 0}.kit canvas{width:76px;height:95px;background:#d9e2df;border-radius:8px}.kit label{flex:1}
@@ -524,8 +544,62 @@ body.playing .dock .duel button{background:#126560;color:white;border-color:#5bc
 @media(prefers-reduced-motion:reduce){#club *{transition:none!important;animation:none!important;scroll-behavior:auto}}
 
 #club .tip{display:flex;align-items:center;justify-content:space-between;background:#112929;border-radius:5px;margin-bottom:4px}#club .tip button{min-width:44px;min-height:44px;font-size:22px;line-height:1;color:var(--lime)}#club .legend{margin-bottom:6px}#club #home .launch:focus:not(:focus-visible){outline:0}#club .prepare .card button{background:#26496c}#club .prepare .kit label{flex:1}#club .prepare .kit canvas{width:86px;height:108px}
+
+#pinInfo{max-width:720px;margin:auto;padding:36px 6%;line-height:1.7;color:#ebf3ed;background:#081919;word-break:keep-all}#club #pinInfo button{border:1px solid #afc9c2;border-radius:6px;padding:10px 16px}#home footer #sendGame,#home footer #readGame{padding:6px;color:var(--lime);min-height:40px}#club:not(:has(#home:not([hidden]))) #pinInfo{display:none}
 </style></head><body>
 <div id="app"><noscript>이 게임은 자바스크립트가 필요합니다. 파일을 저장한 뒤 웹브라우저로 여세요.</noscript></div>
+<section id="pinInfo" lang="ko"><h2>핀루트는 어떤 게임인가요?</h2>
+<p>핀루트는 브라우저에서 즐기는 골프 게임입니다. 11개 시설의 30개 루트 중 하나를 골라 바람과 경사를 살피고, 클럽과 방향을 정해 보세요. 처음이라면 ‘빠른 한 홀’에서 SHOT을 누르면 추천대로 칠 수 있어요.</p>
+<p>지형과 바람은 게임을 위해 만든 모의 환경으로, 실제 코스나 현장에서 측정한 값이 아닙니다.</p>
+<h3>선택 사항 · 이용 분석</h3><p>현재 집계와 전송은 꺼져 있습니다. 동의해도 지금은 이 브라우저에 선택만 기억합니다. 분석 항목은 방문·게임 시작·첫 홀 완료·코스 선택·재방문·활성 시간이며, 게임 저장 내용과 개인정보는 제외합니다. 거부하거나 여기서 철회해도 플레이에 영향이 없습니다.</p>
+<button id="yesStats">동의</button> <button id="noStats">거부</button> <button id="stopStats">철회</button><p role="status" id="statState"></p></section>
+<script>const pinRelease=(()=>{
+ const url='https://dwkim0917mac-cloud.github.io/fieldnote-golf-career/';
+ const info=document.getElementById('pinInfo');
+ const config={id:'',send:null}; // local test builds inject a memory sink here only
+ const enabled=!!config.id && typeof config.send==='function';
+ const consent='pinroute.choice.v1',seen='pinroute.seen.v1';
+ function read(k){try{return localStorage.getItem(k)}catch{return null}}
+ function write(k,v){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);return true}catch{return false}}
+ let choice=read(consent),active=false,timer,last=0,input=0,total=0;
+ const once=new Set();
+ function emit(name,seconds){
+  if(!active||choice!=='yes'||read(consent)!=='yes')return;
+  if(seconds===undefined){if(once.has(name))return;once.add(name)}
+  try{config.send(seconds===undefined?{name}:{name,seconds})}catch{}
+ }
+ function tick(){
+  const now=performance.now();
+  if(document.visibilityState==='visible'&&document.hasFocus()&&now-input<=30000&&now-last<=2000)total+=now-last;
+  last=now;
+  if(total>=10000){total-=10000;emit('active_time',10)}
+ }
+ function touch(e){if(e.isTrusted)input=performance.now()}
+ function reset(){last=performance.now();input=-Infinity}
+ function sync(){
+  const on=enabled&&choice==='yes'&&read(consent)==='yes';
+  info.querySelector('#statState').textContent='현재 선택: '+({yes:'동의',no:'거부'}[choice]||'미동의');
+  if(on===active)return;
+  active=on;
+  for(const [obj,type,fn] of [[window,'pointerdown',touch],[window,'keydown',touch],[document,'visibilitychange',reset],[window,'blur',reset]])obj[on?'addEventListener':'removeEventListener'](type,fn,type!=='blur');
+  clearInterval(timer);total=0;reset();
+  if(!on)return;
+  if(!once.has('visit')){emit('visit');if(read(seen)==='1')emit('return_visit')}
+  write(seen,'1');timer=setInterval(tick,1000);
+ }
+ function select(v){choice=v;const ok=write(consent,v);if(v!=='yes')write(seen,null);sync();if(!ok)info.querySelector('#statState').textContent='선택 저장 불가 · 분석 중지';}
+ for(const [id,v] of [['yesStats','yes'],['noStats','no'],['stopStats',null]])info.querySelector('#'+id).onclick=()=>select(v);
+ window.addEventListener('storage',e=>{if(!e.key||e.key===consent){choice=read(consent);sync()}});
+ sync();
+ async function share(e){
+  if(!e.isTrusted)return;
+  const b=e.currentTarget;
+  if(navigator.share){try{await navigator.share({title:'핀루트',url});return}catch(err){if(err.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(url);b.textContent='복사됨';setTimeout(()=>b.textContent='공유',2000)}catch{prompt('게임 주소를 복사하세요',url)}
+ }
+ return {mount(){document.getElementById('club').append(info);document.getElementById('sendGame').onclick=share;document.getElementById('readGame').onclick=()=>info.scrollIntoView()},
+ start:()=>emit('game_start'),course:()=>emit('course_select'),finish:()=>emit('first_hole_complete')};
+})();</script>
 <script id="engine">
 /* 가람산 골프 커리어 — 게임 엔진 (DOM 없음, Node·브라우저 공용)
  * 모든 코스·선수·대회는 가상이다. 실제 골프장의 이름·수치·도면은 들어 있지 않다(코스 2는 공개된 홀 안내 글의 구조만 참고).
@@ -3414,7 +3488,7 @@ function render() {
   }
   if(visit && st.phase!=='playing') { const R=G.curRound(st);app.innerHTML=`<main class="card"><p class="k">연습 종료</p><h2>${visit.venue} · ${visit.scenario ? (visit.scenario.hi+1)+'번 홀 · '+G.LIE_NAME[visit.scenario.lie] : R.holes.length+'홀'}</h2><p>${R.holes.reduce((n,h)=>n+h.strokes,0)}타 · 연습 시작점 기준, 공식 기록 미반영</p>${missionReport()}${visit.run?.score?compareHole():visit.scenario?retryVisitButton:''}<button data-act="leaveVisit">방문 종료</button></main>`;bindCommon();return; }
   switch (st.phase) {
-    case 'playing': return renderPlay();
+    case 'playing': pinRelease.start(); return renderPlay();
     default: app.innerHTML = topbar() + `<main>${hubScreen()}</main>`;
   }
   bindCommon();
@@ -3476,7 +3550,7 @@ function titleScreen() {
  <div class="caption">${t?summary:'리베라CC　/　Lake 01　·　저장 안 됨'}</div>
  <button class="launch" data-act="${t?'continue':'quick'}">${t?'이어서 하기':'빠른 한 홀'}<span>→</span></button>
  <nav><button data-page="explore">코스 선택</button><button data-page="career">커리어</button></nav>
- <footer>${t?'<button data-act="quick">빠른 한 홀</button>':'추천대로 치려면 SHOT'}<a href="mailto:dwkim0917.mac@gmail.com?subject=${encodeURIComponent('[가람산 골프 피드백]')}">피드백 보내기 ↗</a></footer></div></section>
+ <footer>${t?'<button data-act="quick">빠른 한 홀</button>':'추천대로 치려면 SHOT'}<button id="sendGame">공유</button><button id="readGame">소개 ↓</button><a href="mailto:dwkim0917.mac@gmail.com?subject=${encodeURIComponent('[가람산 골프 피드백]')}">피드백 보내기 ↗</a></footer></div></section>
  <section hidden id="career"><header>${back}<h2>커리어</h2>${look}</header><div class="prepare">${t?`<h2>${summary}</h2><p>${esc(G.eventInfo(t.season,t.eventIdx).name)} · 잔고 ${won(t.player.balance)}</p><button data-act="resumeCareer" class="launch">커리어 복귀 →</button>`:s.err?'저장 오류를 홈에서 확인해 주세요.':s.blocked?'저장소 접근 불가 · 임시 플레이':`<p>자동 저장 · PT와 휴식 후 기본 가방으로 출전<br>게임 내 PT 300만원 · 대회 경비 150만원</p><button class="launch" data-act="tourStart">커리어 시작 →</button>`}${custom}</div></section>
  <section hidden id="locker"><header>${back}<h2>선수 설정</h2></header><div class="prepare"><label class="field">방문·새 커리어 선수 외형 · 시작 능력 동일<select id="player-look">${playerOptions(t?G.playerAppearance(t).id:undefined)}</select></label>${wardrobeFields()}<button class="launch back">선택 완료 →</button></div></section>
  <section hidden id="explore"><header>${back}<h2>코스 선택</h2>${look}</header>
@@ -3503,6 +3577,7 @@ function routePicture(c,h){
  g.fillStyle='white';g.beginPath();g.arc(68,y(0),9,0,7);g.fill();const X=x(h.G[1]),Y=y(h.G[0]);g.fillRect(X,Y-45,4,45);g.fillStyle='#ff623b';g.beginPath();g.moveTo(X+4,Y-45);g.lineTo(X+38,Y-34);g.lineTo(X+4,Y-23);g.fill();
 }
 function bindLobby(){
+ pinRelease.mount();
  const root=$('#club'), groups=new Map(), search=$('#find'),list=$('#venues'),explore=$('#explore');
  for(const [key,v] of Object.entries(G.VISITS)){
   const name=v.venue.startsWith('클럽72 ')?'클럽72':v.venue;
@@ -3527,7 +3602,7 @@ function bindLobby(){
   const hole=$('#practice-hole');for(const o of hole.options)o.disabled=Number(o.value)>=holes.length;
   if(hole.selectedOptions[0]?.disabled){hole.value='';hole.onchange()}
   const go=$('#teeOff');go.dataset.visit=key;go.innerHTML=`라운드 시작 <small>${hole.value===''?'커리어 저장 안 됨':(+hole.value+1)+'번 홀 연습'}</small> →`;
-  go.onclick=()=>enterPracticeCourse(key,$('#player-look').value,practiceChoice(document));
+  go.onclick=()=>{if(enterPracticeCourse(key,$('#player-look').value,practiceChoice(document)))pinRelease.course()};
   filter();
  }
  function filter(){
@@ -3544,7 +3619,7 @@ function bindLobby(){
  $('#practice-hole').addEventListener('change',e=>choose(current,Number(e.target.value)));
  function show(id,focus){
   if(id==='home'){search.value='';explore.classList.remove('listing');filter()}
-  $('#'+page).hidden=true;page=id;$('#'+page).hidden=false;
+  root.scrollTop=0;$('#'+page).hidden=true;page=id;$('#'+page).hidden=false;
   if(page==='explore'&&!$('#teeOff').dataset.visit)choose(current);
   (focus||$('#'+page+' button')).focus({preventScroll:true});
  }
@@ -6766,6 +6841,7 @@ function fire(dec) {
   const R2 = G.curRound(st);
   const holeDone = R2.holes.length > holesBefore ? R2.holes[R2.holes.length - 1] : null;
   if(visit && stroke===1)recordOpening(ctx,out);
+  if(holeDone)pinRelease.finish();
   if(visit && holeDone)visit.run.score=holeDone.strokes;
   let match = '';
   if (holeDone && st.ev.match) { const m = st.ev.match, last = m.holes[m.holes.length - 1]; match = `상대 ${last.o}타 → ${last.res > 0 ? '홀 승' : last.res < 0 ? '홀 패' : '비김'} · ${m.status === 0 ? 'AS' : m.status > 0 ? m.status + ' UP' : -m.status + ' DN'}`; }
@@ -6838,7 +6914,7 @@ function enterPracticeCourse(key,look,scenario,previous=null,goal='safe') {
   } catch(e) { if(st?.ev) G.eventOf(st); msg(e.message); return; }
   clearTimeout(advanceTimer); busy = false;
   document.querySelectorAll('.overlay').forEach(o=>o.remove());
-  visit={...G.VISITS[key],scenario,previous,current:null,goal};st=next;sel=lastOut=previousResult=null;feed=[];preloadCast();render();
+  visit={...G.VISITS[key],scenario,previous,current:null,goal};st=next;sel=lastOut=previousResult=null;feed=[];preloadCast();render();return true;
 }
 function openSettings() {
     const o = overlay(`<p class="k">SETTINGS</p><h1>${visit?'연습 설정':'설정'}</h1><label class="field"><span>임시 라운드 · 구장과 코스 선택</span><select id="visit-route">${fieldList(true)}<optgroup label="안성 파인크리크CC · 화이트티 가상 코스"><option value="pc1">파인 → 크리크</option><option value="pc2">크리크 → 밸리</option><option value="pc3">밸리 → 파인</option></optgroup><optgroup label="화성 리베라CC"><option value="lake">리베라CC · Lake → Valley</option><option value="pine">리베라CC · Pinehill → Cherryhill</option></optgroup><optgroup label="고양 서울·한양CC"><option value="old">서울·한양CC · OLD</option><option value="new">서울·한양CC · NEW</option></optgroup></select></label>${practiceFields()}<p class="muted">지형은 가상 · 바람은 홀 기준 시뮬레이션입니다. 방문 종료 시 기존 투어로 돌아갑니다.</p><button id="enter-visit">${visit?'이 조건으로 다시 시작':'임시 라운드 시작'}</button><label class="field"><span>선수 외형 · 능력 변화 없음</span><select id="active-player">${playerOptions(G.playerAppearance(st).id)}</select></label>${wardrobeFields()}${visit?'':`<label class="opt-row"><input type="checkbox" id="rm" ${prefs.reduced ? 'checked' : ''}><span><b>움직임 줄이기</b><small>카메라·리플레이 생략, 결과 동일</small></span></label><label class="opt-row"><input type="checkbox" id="mc" ${prefs.liveImpact===true ? 'checked' : ''}><span><b>LIVE 타격 클로즈업</b><small>끄면 스윙 → 탄도로 바로</small></span></label><p class="muted">저장 ${G.SAVE_KEY} · v${G.SAVE_VERSION} · 시드 ${esc(st.seed)}</p>`}`);
