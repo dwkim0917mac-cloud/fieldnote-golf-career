@@ -3549,7 +3549,7 @@ function titleScreen() {
  <div class="launchpad">${warning?`<div class="warnbox" role="alert">${warning}</div>`:''}
  <div class="caption">${t?summary:'리베라CC　/　Lake 01　·　저장 안 됨'}</div>
  <button class="launch" data-act="${t?'continue':'quick'}">${t?'이어서 하기':'빠른 한 홀'}<span>→</span></button>
- <nav><button data-page="explore">코스 선택</button><button data-page="career">커리어</button></nav>
+ <a id="atlasEntry" style="display:block;text-align:center;padding:11px 0;border:1px solid #98c8b4;color:#fff;background:#16493f;font-size:15px;font-weight:700;border-radius:12px;text-decoration:none" href="./atlas.html">국내 7홀 연습　↗</a><nav><button data-page="explore">코스 선택</button><button data-page="career">커리어</button></nav>
  <footer>${t?'<button data-act="quick">빠른 한 홀</button>':'추천대로 치려면 SHOT'}<button id="sendGame">공유</button><button id="readGame">소개 ↓</button><a href="mailto:dwkim0917.mac@gmail.com?subject=${encodeURIComponent('[가람산 골프 피드백]')}">피드백 보내기 ↗</a></footer></div></section>
  <section hidden id="career"><header>${back}<h2>커리어</h2>${look}</header><div class="prepare">${t?`<h2>${summary}</h2><p>${esc(G.eventInfo(t.season,t.eventIdx).name)} · 잔고 ${won(t.player.balance)}</p><button data-act="resumeCareer" class="launch">커리어 복귀 →</button>`:s.err?'저장 오류를 홈에서 확인해 주세요.':s.blocked?'저장소 접근 불가 · 임시 플레이':`<p>자동 저장 · PT와 휴식 후 기본 가방으로 출전<br>게임 내 PT 300만원 · 대회 경비 150만원</p><button class="launch" data-act="tourStart">커리어 시작 →</button>`}${custom}</div></section>
  <section hidden id="locker"><header>${back}<h2>선수 설정</h2></header><div class="prepare"><label class="field">방문·새 커리어 선수 외형 · 시작 능력 동일<select id="player-look">${playerOptions(t?G.playerAppearance(t).id:undefined)}</select></label>${wardrobeFields()}<button class="launch back">선택 완료 →</button></div></section>
